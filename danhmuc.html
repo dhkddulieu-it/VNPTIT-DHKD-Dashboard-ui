@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VNPT-IT | Ban KDGP - Danh mục SPDV &amp; PLO</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root { --vnpt-navy: #003B7A; --vnpt-blue: #0094D9; --vnpt-green: #00B050; --vnpt-yellow: #FFC000; --vnpt-red: #D83A3A; }
+    body, button, input, select, textarea { font-family: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    body { background: #F4F7FB; color: #1E293B; }
+    .kpi-card { transition: transform .15s ease, box-shadow .15s ease; }
+    .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 10px 20px -5px rgba(0, 59, 122, .12); }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef } = React;
+    Chart.defaults.font.family = "'Nunito', sans-serif";
+
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycby6E6r6KhZ54J6by2s1PF8MqtOSJu74GcyqO4GsFnSwWd-GmDScZFrS5Brq0IwXlO1N/exec";
+    const STORAGE_KEY_USER = "vnpt_dhkd_user_v1";
+
+    function VnptLogo({ size = "sm" }) {
+      const boxCls = size === "lg" ? "w-10 h-10 p-1.5" : "w-8 h-8 p-1";
+      return (
+        <div className={`${boxCls} rounded-lg bg-white flex items-center justify-center shrink-0 shadow-xs overflow-hidden text-[#003B7A] font-extrabold text-xs`}>
+          <img
+            src="./logo-vnpt.png"
+            alt="VNPT"
+            className="w-full h-full object-contain"
+            onError={(e) => { e.target.style.display = 'none'; e.target.parentNode.innerText = 'VN'; }}
+          />
+        </div>
+      );
+    }
+
+    // Helper đọc linh hoạt tên cột (khớp cả snake_case lẫn tên tiếng Việt)
+    function pick(obj, keys) {
+      for (let i = 0; i < keys.length; i++) {
+        if (obj[keys[i]] !== undefined && obj[keys[i]] !== '') return obj[keys[i]];
+      }
+      return '';
+    }
+
+    function normalizeSpdv(r) {
+      return {
+        _raw: r,
+        ma_spdv: pick(r, ['madinhdanh', 'ma_spdv', 'ma_dinh_danh', 'Mã định danh', 'Mã SPDV']),
+        ten_spdv: pick(r, ['ten_spdv', 'Tên SPDV', 'ten_san_pham', 'Sản phẩm dịch vụ']),
+        nhom_spdv: pick(r, ['nhomspdv_code', 'nhom_spdv', 'Nhóm SPDV', 'linh_vuc']),
+        plo_code: pick(r, ['plo_code', 'ma_plo', 'PLO', 'Product Line (PLO)']),
+        line_ttgp: pick(r, ['line_ttgp', 'don_vi', 'LINE/TTGP', 'ttgp']),
+        luong: pick(r, ['luong_spdv', 'luong', 'Luồng']),
+        trang_thai: pick(r, ['trang_thai', 'Trạng thái', 'tinh_trang']),
+        mo_ta: pick(r, ['mo_ta', 'ghi_chu', 'Mô tả', 'Ghi chú'])
+      };
+    }
+
+    function normalizePlo(r) {
+      return {
+        _raw: r,
+        plo_code: pick(r, ['plo_code', 'ma_plo', 'Product Line (PLO)', 'PLO']),
+        ten_plo: pick(r, ['ten_plo', 'ten_product_line', 'Tên PLO', 'mo_ta_plo']),
+        line_ttgp: pick(r, ['line_ttgp', 'LINE/TTGP', 'don_vi', 'ttgp']),
+        lanh_dao_ttgp: pick(r, ['lanh_dao_ttgp', 'Lãnh đạo TTGP']),
+        gd_plo: pick(r, ['gd_plo', 'plo_owner', 'Product Line Owner (GĐ PLO)', 'GĐ PLO']),
+        nhom_spdv: pick(r, ['nhomspdv_code', 'nhom_spdv', 'Nhóm SPDV']),
+        trang_thai: pick(r, ['trang_thai', 'Trạng thái'])
+      };
+    }
+
+    function ChartBox({ id, title, subtitle, type, data, options }) {
+      const canvasRef = useRef(null);
+      const chartRef = useRef(null);
+      useEffect(() => {
+        if (!canvasRef.current) return;
+        if (chartRef.current) chartRef.current.destroy();
+        chartRef.current = new Chart(canvasRef.current, { type, data, options });
+        return () => { if (chartRef.current) chartRef.current.destroy(); };
+      }, [type, data, options]);
+      return (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex flex-col">
+          <div className="mb-3">
+            <h3 className="text-sm font-bold text-[#003B7A] uppercase tracking-wide">{title}</h3>
+            {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+          </div>
+          <div className="relative h-64 w-full"><canvas ref={canvasRef} id={id}></canvas></div>
+        </div>
+      );
+    }
+
+    function LoginModal({ onLogin, loading, errorMsg }) {
+      const [email, setEmail] = useState("");
+      const handleSubmit = (e) => { e.preventDefault(); if (email.trim()) onLogin(email.trim().toLowerCase()); };
+      return (
+        <div className="fixed inset-0 bg-[#003B7A]/90 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+            <div className="bg-gradient-to-r from-[#003B7A] to-[#0094D9] p-6 text-white">
+              <div className="flex items-center gap-3">
+                <VnptLogo size="lg" />
+                <div>
+                  <div className="text-xs uppercase tracking-widest opacity-80">VNPT-IT • Ban KDGP</div>
+                  <h1 className="text-lg font-bold">War-Room Điều hành SXKD</h1>
+                </div>
+              </div>
+            </div>
+            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Email xác thực (DMPHANQUYEN)</label>
+                <input type="email" required placeholder="ten.ban@vnpt.vn" value={email} onChange={(e) => setEmail(e.target.value)}
+                  className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#0094D9]" />
+              </div>
+              {errorMsg && <div className="text-xs text-[#D83A3A] bg-red-50 border border-red-200 rounded-lg p-2.5">{errorMsg}</div>}
+              <button type="submit" disabled={loading}
+                className="w-full py-2.5 bg-[#0094D9] hover:bg-[#007bb5] text-white font-semibold rounded-lg text-sm transition flex items-center justify-center gap-2">
+                {loading ? <i className="fa-solid fa-spinner fa-spin"></i> : <i className="fa-solid fa-right-to-bracket"></i>}
+                Đăng nhập hệ thống
+              </button>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    function App() {
+      const [user, setUser] = useState(() => {
+        try { return JSON.parse(localStorage.getItem(STORAGE_KEY_USER) || "null"); } catch { return null; }
+      });
+      const [sidebarOpen, setSidebarOpen] = useState(true);
+      const [spdvList, setSpdvList] = useState([]);
+      const [ploList, setPloList] = useState([]);
+      const [updatedAt, setUpdatedAt] = useState("");
+      const [loading, setLoading] = useState(false);
+      const [authError, setAuthError] = useState("");
+
+      // 2 chế độ xem: 'spdv' (Danh mục SPDV) | 'plo' (Danh mục PLO & SPDV gắn với PLO)
+      const [activeView, setActiveView] = useState("plo");
+      const [fNhom, setFNhom] = useState("ALL");
+      const [fPlo, setFPlo] = useState("ALL");
+      const [fLine, setFLine] = useState("ALL");
+      const [onlyUnmapped, setOnlyUnmapped] = useState(false);
+      const [search, setSearch] = useState("");
+
+      const [selectedPlo, setSelectedPlo] = useState(null);
+
+      const fetchData = async (email) => {
+        setLoading(true);
+        setAuthError("");
+        try {
+          const res = await fetch(`${GAS_API_URL}?action=getDanhMucData&email=${encodeURIComponent(email)}`);
+          const json = await res.json();
+          if (json.status !== 'success') {
+            setAuthError(json.message || 'Không có quyền truy cập');
+            setUser(null);
+            localStorage.removeItem(STORAGE_KEY_USER);
+          } else {
+            localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(json.user));
+            setUser(json.user);
+            setSpdvList((json.spdv || []).map(normalizeSpdv).filter(x => x.ma_spdv || x.ten_spdv));
+            setPloList((json.plo || []).map(normalizePlo).filter(x => x.plo_code || x.ten_plo));
+            setUpdatedAt(json.updatedAt || '');
+          }
+        } catch (err) {
+          setAuthError("Lỗi kết nối GAS API: " + err.message);
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      useEffect(() => { if (user && user.email) fetchData(user.email); }, []);
+
+      const handleLogout = () => { localStorage.removeItem(STORAGE_KEY_USER); setUser(null); setSpdvList([]); setPloList([]); };
+
+      // Map nhóm SPDV theo plo_code
+      const spdvByPloMap = useMemo(() => {
+        const m = {};
+        spdvList.forEach(s => {
+          const k = s.plo_code || '(Chưa gắn PLO)';
+          if (!m[k]) m[k] = [];
+          m[k].push(s);
+        });
+        return m;
+      }, [spdvList]);
+
+      const filterOpts = useMemo(() => ({
+        nhom: [...new Set(spdvList.map(s => s.nhom_spdv).filter(Boolean))].sort(),
+        plo: [...new Set([...ploList.map(p => p.plo_code), ...spdvList.map(s => s.plo_code)].filter(Boolean))].sort(),
+        line: [...new Set([...ploList.map(p => p.line_ttgp), ...spdvList.map(s => s.line_ttgp)].filter(Boolean))].sort()
+      }), [spdvList, ploList]);
+
+      const filteredSpdv = useMemo(() => {
+        return spdvList.filter(s => {
+          if (fNhom !== "ALL" && s.nhom_spdv !== fNhom) return false;
+          if (fPlo !== "ALL" && s.plo_code !== fPlo) return false;
+          if (fLine !== "ALL" && s.line_ttgp !== fLine) return false;
+          if (onlyUnmapped && s.plo_code) return false;
+          if (search.trim()) {
+            const q = search.toLowerCase();
+            const hay = `${s.ma_spdv} ${s.ten_spdv} ${s.nhom_spdv} ${s.plo_code} ${s.line_ttgp}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }, [spdvList, fNhom, fPlo, fLine, onlyUnmapped, search]);
+
+      const filteredPlo = useMemo(() => {
+        return ploList.filter(p => {
+          if (fPlo !== "ALL" && p.plo_code !== fPlo) return false;
+          if (fLine !== "ALL" && p.line_ttgp !== fLine) return false;
+          if (fNhom !== "ALL") {
+            const items = spdvByPloMap[p.plo_code] || [];
+            if (p.nhom_spdv !== fNhom && !items.some(x => x.nhom_spdv === fNhom)) return false;
+          }
+          if (search.trim()) {
+            const q = search.toLowerCase();
+            const items = spdvByPloMap[p.plo_code] || [];
+            const hay = `${p.plo_code} ${p.ten_plo} ${p.line_ttgp} ${p.gd_plo} ${p.lanh_dao_ttgp} ${items.map(x => x.ten_spdv).join(' ')}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }, [ploList, spdvByPloMap, fPlo, fLine, fNhom, search]);
+
+      const kpis = useMemo(() => {
+        const totalSpdv = spdvList.length;
+        const totalPlo = ploList.length;
+        const mappedSpdv = spdvList.filter(s => Boolean(s.plo_code)).length;
+        const unmappedSpdv = totalSpdv - mappedSpdv;
+        const mappedPct = totalSpdv > 0 ? Math.round((mappedSpdv / totalSpdv) * 100) : 0;
+        const totalLines = new Set(ploList.map(p => p.line_ttgp).filter(Boolean)).size;
+        return { totalSpdv, totalPlo, mappedSpdv, unmappedSpdv, mappedPct, totalLines };
+      }, [spdvList, ploList]);
+
+      // Biểu đồ 1: Top PLO theo số lượng SPDV gắn kết
+      const chartPloData = useMemo(() => {
+        const arr = ploList.map(p => ({
+          label: p.plo_code,
+          cnt: (spdvByPloMap[p.plo_code] || []).length
+        })).sort((a, b) => b.cnt - a.cnt).slice(0, 10);
+        return {
+          labels: arr.map(x => x.label),
+          datasets: [{ label: 'Số SPDV gắn PLO', data: arr.map(x => x.cnt), backgroundColor: '#0094D9', borderRadius: 6 }]
+        };
+      }, [ploList, spdvByPloMap]);
+
+      // Biểu đồ 2: Phân bổ SPDV theo Nhóm SPDV
+      const chartNhomData = useMemo(() => {
+        const map = {};
+        spdvList.forEach(s => {
+          const k = s.nhom_spdv || 'Chưa phân nhóm';
+          map[k] = (map[k] || 0) + 1;
+        });
+        const sorted = Object.entries(map).sort((a, b) => b[1] - a[1]).slice(0, 8);
+        return {
+          labels: sorted.map(x => x[0]),
+          datasets: [{ label: 'Số lượng SPDV', data: sorted.map(x => x[1]), backgroundColor: '#003B7A', borderRadius: 6 }]
+        };
+      }, [spdvList]);
+
+      const navItems = [
+        { id: 'p1', label: 'Tổng quan SXKD', icon: 'fa-chart-line', href: 'index.html' },
+        { id: 'p2', label: 'Khung pháp lý CĐS', icon: 'fa-landmark', href: 'phaply.html' },
+        { id: 'p3', label: 'Cơ hội kinh doanh', icon: 'fa-funnel-dollar', href: 'chkd.html' },
+        { id: 'p4', label: 'Quản lý POC', icon: 'fa-flask', href: 'poc.html' },
+        { id: 'p5', label: 'Đấu thầu', icon: 'fa-gavel', href: 'dauthau.html' },
+        { id: 'p6', label: 'Hợp đồng', icon: 'fa-file-contract', href: 'hopdong.html' },
+        { id: 'p7', label: 'Triển khai', icon: 'fa-gears', href: 'po.html' },
+        { id: 'p8', label: 'Danh mục', icon: 'fa-database', href: 'danhmuc.html', active: true }
+      ];
+
+      if (!user) return <LoginModal onLogin={fetchData} loading={loading} errorMsg={authError} />;
+
+      return (
+        <div className="min-h-screen flex bg-[#F4F7FB]">
+          {/* =============== SIDEBAR CHUẨN DÙNG CHUNG =============== */}
+          <aside className={`${sidebarOpen ? 'w-52' : 'w-14'} bg-[#003B7A] text-white flex flex-col transition-all duration-200 shrink-0 shadow-xl z-20`}>
+            <div className="h-16 px-3 flex items-center justify-between border-b border-white/10">
+              {sidebarOpen && (
+                <div className="flex items-center gap-2 overflow-hidden">
+                  <VnptLogo size="sm" />
+                  <div className="leading-tight truncate">
+                    <div className="text-xs font-extrabold tracking-wide">VNPT-IT • KDGP</div>
+                    <div className="text-[10px] text-sky-200">Executive War-Room</div>
+                  </div>
+                </div>
+              )}
+              <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-1.5 rounded-lg hover:bg-white/10 text-sky-200">
+                <i className={`fa-solid ${sidebarOpen ? 'fa-bars-staggered' : 'fa-bars'}`}></i>
+              </button>
+            </div>
+
+            <div className="p-2.5 border-b border-white/10 bg-[#002D5E]">
+              {sidebarOpen ? (
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold truncate">{user.name}</div>
+                    <div className="text-[10px] text-sky-300 truncate">{user.role} • {user.scope}</div>
+                  </div>
+                  <button onClick={handleLogout} title="Đăng xuất" className="p-1.5 rounded-lg hover:bg-red-500/20 text-red-300 shrink-0">
+                    <i className="fa-solid fa-right-from-bracket"></i>
+                  </button>
+                </div>
+              ) : (
+                <button onClick={handleLogout} title={`Đăng xuất (${user.name})`} className="w-full p-1.5 rounded-lg hover:bg-red-500/20 text-red-300">
+                  <i className="fa-solid fa-right-from-bracket"></i>
+                </button>
+              )}
+            </div>
+
+            <nav className="flex-1 py-3 px-2 space-y-1">
+              {navItems.map(item => (
+                <a key={item.id} href={item.href}
+                  className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-semibold transition ${
+                    item.active ? 'bg-[#0094D9] text-white shadow-md' : 'text-sky-100/80 hover:bg-white/10 hover:text-white'
+                  }`}>
+                  <i className={`fa-solid ${item.icon} w-4 text-center`}></i>
+                  {sidebarOpen && <span className="truncate">{item.label}</span>}
+                </a>
+              ))}
+            </nav>
+          </aside>
+
+          {/* =============== NỘI DUNG CHÍNH =============== */}
+          <div className="flex-1 flex flex-col min-w-0">
+            <header className="bg-white border-b border-slate-200 px-6 py-3.5 sticky top-0 z-10 shadow-sm">
+              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#0094D9]">Phần 8 • DMSPDV &amp; DMPLO</div>
+                  <h1 className="text-lg font-extrabold text-[#003B7A]">Danh mục SPDV &amp; Product Line (PLO)</h1>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <select value={fLine} onChange={e => setFLine(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-slate-50 font-semibold">
+                    <option value="ALL">LINE/TTGP: Tất cả</option>
+                    {filterOpts.line.map(v => <option key={v} value={v}>{v}</option>)}
+                  </select>
+                  <select value={fPlo} onChange={e => setFPlo(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-slate-50 font-semibold">
+                    <option value="ALL">PLO: Tất cả</option>
+                    {filterOpts.plo.map(v => <option key={v} value={v}>{v}</option>)}
+                  </select>
+                  <select value={fNhom} onChange={e => setFNhom(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-slate-50 font-semibold">
+                    <option value="ALL">Nhóm SPDV: Tất cả</option>
+                    {filterOpts.nhom.map(v => <option key={v} value={v}>{v}</option>)}
+                  </select>
+                  <button onClick={() => fetchData(user.email)}
+                    className="px-3 py-1.5 bg-[#0094D9] hover:bg-[#007bb5] text-white rounded-lg text-xs font-bold flex items-center gap-1.5">
+                    <i className={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`}></i> Đồng bộ
+                  </button>
+                </div>
+              </div>
+            </header>
+
+            <main className="flex-1 p-6 space-y-5 max-w-[1600px] w-full mx-auto">
+              {/* TẦNG 1: 4 THẺ KPI DANH MỤC */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#003B7A]">
+                  <div className="text-xs font-bold text-slate-500 uppercase">Tổng số SPDV (DMSPDV)</div>
+                  <div className="mt-2 flex items-baseline gap-2">
+                    <span className="text-2xl font-extrabold text-[#003B7A]">{kpis.totalSpdv}</span>
+                    <span className="text-xs text-slate-500">sản phẩm dịch vụ</span>
+                  </div>
+                  <div className="mt-1 text-[11px] text-[#0094D9] font-semibold">Danh mục chuẩn toàn Ban KDGP</div>
+                </div>
+
+                <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#0094D9]">
+                  <div className="text-xs font-bold text-slate-500 uppercase">Tổng số PLO (DMPLO)</div>
+                  <div className="mt-2 flex items-baseline gap-2">
+                    <span className="text-2xl font-extrabold text-[#0094D9]">{kpis.totalPlo}</span>
+                    <span className="text-xs text-slate-500">Product Lines ({kpis.totalLines} TTGP)</span>
+                  </div>
+                  <div className="mt-1 text-[11px] text-slate-500">Đầu mối chủ quản giải pháp</div>
+                </div>
+
+                <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#00B050]">
+                  <div className="text-xs font-bold text-slate-500 uppercase">Tỷ lệ SPDV đã gắn PLO</div>
+                  <div className="mt-2 flex items-baseline gap-2">
+                    <span className="text-2xl font-extrabold text-[#00B050]">{kpis.mappedPct}%</span>
+                    <span className="text-xs text-slate-500">({kpis.mappedSpdv}/{kpis.totalSpdv} SPDV)</span>
+                  </div>
+                  <div className="mt-1 text-[11px] text-slate-500">Phục vụ tự động định tuyến CHKD/POC</div>
+                </div>
+
+                <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#D83A3A]">
+                  <div className="text-xs font-bold text-slate-500 uppercase">SPDV Chưa gắn PLO (DQ)</div>
+                  <div className="mt-2 flex items-baseline gap-2">
+                    <span className={`text-2xl font-extrabold ${kpis.unmappedSpdv > 0 ? 'text-[#D83A3A]' : 'text-[#00B050]'}`}>
+                      {kpis.unmappedSpdv}
+                    </span>
+                    <span className="text-xs text-slate-500">SPDV cần bổ sung</span>
+                  </div>
+                  <div className="mt-1 text-[11px] text-[#D83A3A] font-semibold">Cần gán PLO để lên báo cáo P&amp;L</div>
+                </div>
+              </div>
+
+              {/* TẦNG 2: 2 BIỂU ĐỒ */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <ChartBox
+                  id="chartPlo"
+                  title="Top PLO theo Số lượng SPDV đang quản lý"
+                  subtitle="Thống kê mật độ sản phẩm dịch vụ trên từng Product Line"
+                  type="bar"
+                  data={chartPloData}
+                  options={{ indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true } } }}
+                />
+                <ChartBox
+                  id="chartNhom"
+                  title="Cơ cấu Danh mục theo Nhóm SPDV"
+                  subtitle="Nguồn: Sheet DMSPDV"
+                  type="bar"
+                  data={chartNhomData}
+                  options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }}
+                />
+              </div>
+
+              {/* TẦNG 3: BẢNG 2 LOẠI DANH MỤC */}
+              <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="p-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex rounded-lg bg-slate-100 p-1">
+                      <button onClick={() => setActiveView("plo")}
+                        className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${activeView === "plo" ? "bg-[#003B7A] text-white" : "text-slate-600"}`}>
+                        <i className="fa-solid fa-sitemap mr-1.5"></i>2. Danh mục PLO &amp; SPDV gắn kết ({filteredPlo.length})
+                      </button>
+                      <button onClick={() => setActiveView("spdv")}
+                        className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${activeView === "spdv" ? "bg-[#003B7A] text-white" : "text-slate-600"}`}>
+                        <i className="fa-solid fa-boxes-stacked mr-1.5"></i>1. Danh mục SPDV ({filteredSpdv.length})
+                      </button>
+                    </div>
+
+                    {activeView === "spdv" && (
+                      <button onClick={() => setOnlyUnmapped(!onlyUnmapped)}
+                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${
+                          onlyUnmapped ? 'bg-[#D83A3A] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}>
+                        ⚠️ Chỉ xem SPDV chưa gắn PLO ({kpis.unmappedSpdv})
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="relative w-full lg:w-72">
+                    <i className="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                    <input type="text" value={search} onChange={e => setSearch(e.target.value)}
+                      placeholder="Tìm mã SPDV, tên SPDV, mã PLO, GĐ PLO..."
+                      className="w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-[#0094D9]" />
+                  </div>
+                </div>
+
+                {activeView === "plo" ? (
+                  /* TAB 2: DANH MỤC PLO & SPDV GẮN VỚI PLO */
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-slate-50 text-[#003B7A] uppercase text-[11px] border-b border-slate-200">
+                          <th className="py-3 px-3 font-bold">Mã PLO / Tên Product Line</th>
+                          <th className="py-3 px-3 font-bold">LINE / TTGP &amp; Lãnh đạo</th>
+                          <th className="py-3 px-3 font-bold">Product Line Owner (GĐ PLO)</th>
+                          <th className="py-3 px-3 font-bold text-center">Số SPDV gắn kết</th>
+                          <th className="py-3 px-3 font-bold">Danh sách SPDV tiêu biểu</th>
+                          <th className="py-3 px-3 font-bold text-center">Chi tiết</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {filteredPlo.length === 0 ? (
+                          <tr><td colSpan="6" className="py-8 text-center text-slate-400">Không có PLO phù hợp bộ lọc.</td></tr>
+                        ) : filteredPlo.map((p, idx) => {
+                          const linked = spdvByPloMap[p.plo_code] || [];
+                          return (
+                            <tr key={p.plo_code || idx} className="hover:bg-sky-50/40 transition">
+                              <td className="py-3 px-3 align-top">
+                                <span className="inline-block px-2 py-0.5 rounded bg-[#003B7A] text-white font-bold text-[10px] mb-1">{p.plo_code}</span>
+                                <div className="font-bold text-slate-800">{p.ten_plo || '—'}</div>
+                              </td>
+                              <td className="py-3 px-3 align-top">
+                                <div className="font-bold text-slate-700">{p.line_ttgp || '—'}</div>
+                                <div className="text-[10px] text-slate-500">LĐ: {p.lanh_dao_ttgp || '—'}</div>
+                              </td>
+                              <td className="py-3 px-3 align-top font-semibold text-[#0094D9]">{p.gd_plo || '—'}</td>
+                              <td className="py-3 px-3 align-top text-center">
+                                <span className={`inline-block px-2.5 py-0.5 rounded-full font-extrabold text-xs ${
+                                  linked.length > 0 ? 'bg-sky-100 text-[#003B7A]' : 'bg-slate-100 text-slate-400'
+                                }`}>{linked.length}</span>
+                              </td>
+                              <td className="py-3 px-3 align-top max-w-md">
+                                <div className="flex flex-wrap gap-1">
+                                  {linked.slice(0, 5).map((s, i) => (
+                                    <span key={i} className="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-[10px] font-semibold">
+                                      {s.ten_spdv || s.ma_spdv}
+                                    </span>
+                                  ))}
+                                  {linked.length > 5 && (
+                                    <span className="px-2 py-0.5 bg-sky-50 text-[#0094D9] rounded text-[10px] font-bold">
+                                      +{linked.length - 5} SPDV khác
+                                    </span>
+                                  )}
+                                  {linked.length === 0 && <span className="text-slate-400 italic">Chưa có SPDV gắn kết</span>}
+                                </div>
+                              </td>
+                              <td className="py-3 px-3 align-top text-center">
+                                <button onClick={() => setSelectedPlo({ ...p, linked })}
+                                  className="px-2.5 py-1.5 bg-[#0094D9]/10 hover:bg-[#0094D9] text-[#0094D9] hover:text-white rounded-lg font-bold transition">
+                                  Xem SPDV
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  /* TAB 1: DANH MỤC SPDV */
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-slate-50 text-[#003B7A] uppercase text-[11px] border-b border-slate-200">
+                          <th className="py-3 px-3 font-bold">Mã định danh SPDV</th>
+                          <th className="py-3 px-3 font-bold">Tên Sản phẩm Dịch vụ</th>
+                          <th className="py-3 px-3 font-bold">Nhóm SPDV / Luồng</th>
+                          <th className="py-3 px-3 font-bold">PLO chủ quản</th>
+                          <th className="py-3 px-3 font-bold">LINE / TTGP</th>
+                          <th className="py-3 px-3 font-bold">Trạng thái</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {filteredSpdv.length === 0 ? (
+                          <tr><td colSpan="6" className="py-8 text-center text-slate-400">Không có SPDV phù hợp bộ lọc.</td></tr>
+                        ) : filteredSpdv.slice(0, 150).map((s, idx) => (
+                          <tr key={s.ma_spdv || idx} className="hover:bg-sky-50/40 transition">
+                            <td className="py-2.5 px-3 font-mono font-bold text-[#003B7A] whitespace-nowrap">{s.ma_spdv || '—'}</td>
+                            <td className="py-2.5 px-3 font-bold text-slate-800">{s.ten_spdv || '—'}</td>
+                            <td className="py-2.5 px-3">
+                              {s.nhom_spdv && <span className="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-[10px] font-bold mr-1">{s.nhom_spdv}</span>}
+                              {s.luong && <span className="text-[10px] text-slate-500">Luồng {s.luong}</span>}
+                            </td>
+                            <td className="py-2.5 px-3">
+                              {s.plo_code
+                                ? <span className="px-2 py-0.5 bg-sky-50 text-[#0094D9] rounded text-[10px] font-bold">{s.plo_code}</span>
+                                : <span className="px-2 py-0.5 bg-red-100 text-[#D83A3A] rounded text-[10px] font-bold">Chưa gắn PLO</span>}
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-600">{s.line_ttgp || '—'}</td>
+                            <td className="py-2.5 px-3 text-slate-600">{s.trang_thai || 'Đang cung cấp'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </main>
+
+            <footer className="bg-white border-t border-slate-200 px-6 py-3 text-[11px] text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-2">
+              <div>© 2026 <b>VNPT-IT | Ban KDGP - TTĐHKD</b> • Hệ thống Điều hành SXKD &amp; Quản trị Dữ liệu (Fullstack Sheets → GitHub)</div>
+              <div>Đồng bộ dữ liệu: <b className="text-[#003B7A]">{updatedAt}</b></div>
+            </footer>
+          </div>
+
+          {/* =============== MODAL XEM TOÀN BỘ SPDV GẮN VỚI 1 PLO =============== */}
+          {selectedPlo && (
+            <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+              <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden">
+                <div className="bg-[#003B7A] text-white px-5 py-3.5 flex justify-between items-center">
+                  <div>
+                    <div className="text-[10px] uppercase text-sky-300">{selectedPlo.plo_code} • {selectedPlo.line_ttgp || 'VNPT-IT'}</div>
+                    <h2 className="text-sm font-bold">{selectedPlo.ten_plo || selectedPlo.plo_code} — GĐ PLO: {selectedPlo.gd_plo || '—'}</h2>
+                  </div>
+                  <button onClick={() => setSelectedPlo(null)} className="text-white/70 hover:text-white"><i className="fa-solid fa-xmark text-lg"></i></button>
+                </div>
+
+                <div className="p-5 max-h-[75vh] overflow-y-auto text-xs">
+                  <div className="font-bold text-[#003B7A] mb-2 uppercase text-[11px]">
+                    Danh sách SPDV gắn với {selectedPlo.plo_code} ({selectedPlo.linked.length} SPDV)
+                  </div>
+                  {selectedPlo.linked.length === 0 ? (
+                    <div className="p-4 bg-slate-50 rounded-xl text-center text-slate-400">Chưa có SPDV nào gắn mã {selectedPlo.plo_code} trong sheet DMSPDV.</div>
+                  ) : (
+                    <div className="border border-slate-200 rounded-xl overflow-hidden">
+                      <table className="w-full text-left border-collapse text-[11px]">
+                        <thead>
+                          <tr className="bg-slate-50 text-[#003B7A] border-b border-slate-200">
+                            <th className="py-2 px-3">Mã định danh</th>
+                            <th className="py-2 px-3">Tên SPDV</th>
+                            <th className="py-2 px-3">Nhóm SPDV</th>
+                            <th className="py-2 px-3">Trạng thái</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {selectedPlo.linked.map((s, i) => (
+                            <tr key={i} className="hover:bg-sky-50/40">
+                              <td className="py-2 px-3 font-mono font-bold text-[#003B7A]">{s.ma_spdv || '—'}</td>
+                              <td className="py-2 px-3 font-bold text-slate-800">{s.ten_spdv}</td>
+                              <td className="py-2 px-3">{s.nhom_spdv || '—'}</td>
+                              <td className="py-2 px-3">{s.trang_thai || 'Đang cung cấp'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+                  <button onClick={() => setSelectedPlo(null)} className="px-4 py-2 rounded-lg text-xs font-bold bg-[#003B7A] text-white hover:bg-[#002855]">Đóng</button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
