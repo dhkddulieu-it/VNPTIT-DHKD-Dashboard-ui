@@ -8,7 +8,6 @@
   <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -27,8 +26,7 @@
   <div id="root"></div>
 
   <script type="text/babel">
-    const { useState, useEffect, useMemo, useRef } = React;
-    Chart.defaults.font.family = "'Nunito', sans-serif";
+    const { useState, useEffect, useMemo } = React;
 
     const GAS_API_URL = "https://script.google.com/macros/s/AKfycby6E6r6KhZ54J6by2s1PF8MqtOSJu74GcyqO4GsFnSwWd-GmDScZFrS5Brq0IwXlO1N/exec";
     const STORAGE_KEY_USER = "vnpt_dhkd_user_v1";
@@ -47,7 +45,6 @@
       );
     }
 
-    // Helper đọc linh hoạt tên cột (khớp cả snake_case lẫn tên tiếng Việt)
     function pick(obj, keys) {
       for (let i = 0; i < keys.length; i++) {
         if (obj[keys[i]] !== undefined && obj[keys[i]] !== '') return obj[keys[i]];
@@ -64,8 +61,7 @@
         plo_code: pick(r, ['plo_code', 'ma_plo', 'PLO', 'Product Line (PLO)']),
         line_ttgp: pick(r, ['line_ttgp', 'don_vi', 'LINE/TTGP', 'ttgp']),
         luong: pick(r, ['luong_spdv', 'luong', 'Luồng']),
-        trang_thai: pick(r, ['trang_thai', 'Trạng thái', 'tinh_trang']),
-        mo_ta: pick(r, ['mo_ta', 'ghi_chu', 'Mô tả', 'Ghi chú'])
+        trang_thai: pick(r, ['trang_thai', 'Trạng thái', 'tinh_trang'])
       };
     }
 
@@ -77,29 +73,8 @@
         line_ttgp: pick(r, ['line_ttgp', 'LINE/TTGP', 'don_vi', 'ttgp']),
         lanh_dao_ttgp: pick(r, ['lanh_dao_ttgp', 'Lãnh đạo TTGP']),
         gd_plo: pick(r, ['gd_plo', 'plo_owner', 'Product Line Owner (GĐ PLO)', 'GĐ PLO']),
-        nhom_spdv: pick(r, ['nhomspdv_code', 'nhom_spdv', 'Nhóm SPDV']),
-        trang_thai: pick(r, ['trang_thai', 'Trạng thái'])
+        nhom_spdv: pick(r, ['nhomspdv_code', 'nhom_spdv', 'Nhóm SPDV'])
       };
-    }
-
-    function ChartBox({ id, title, subtitle, type, data, options }) {
-      const canvasRef = useRef(null);
-      const chartRef = useRef(null);
-      useEffect(() => {
-        if (!canvasRef.current) return;
-        if (chartRef.current) chartRef.current.destroy();
-        chartRef.current = new Chart(canvasRef.current, { type, data, options });
-        return () => { if (chartRef.current) chartRef.current.destroy(); };
-      }, [type, data, options]);
-      return (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex flex-col">
-          <div className="mb-3">
-            <h3 className="text-sm font-bold text-[#003B7A] uppercase tracking-wide">{title}</h3>
-            {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
-          </div>
-          <div className="relative h-64 w-full"><canvas ref={canvasRef} id={id}></canvas></div>
-        </div>
-      );
     }
 
     function LoginModal({ onLogin, loading, errorMsg }) {
@@ -146,14 +121,12 @@
       const [loading, setLoading] = useState(false);
       const [authError, setAuthError] = useState("");
 
-      // 2 chế độ xem: 'spdv' (Danh mục SPDV) | 'plo' (Danh mục PLO & SPDV gắn với PLO)
-      const [activeView, setActiveView] = useState("plo");
+      const [activeView, setActiveView] = useState("plo"); // 'plo' | 'spdv'
       const [fNhom, setFNhom] = useState("ALL");
       const [fPlo, setFPlo] = useState("ALL");
       const [fLine, setFLine] = useState("ALL");
       const [onlyUnmapped, setOnlyUnmapped] = useState(false);
       const [search, setSearch] = useState("");
-
       const [selectedPlo, setSelectedPlo] = useState(null);
 
       const fetchData = async (email) => {
@@ -184,7 +157,6 @@
 
       const handleLogout = () => { localStorage.removeItem(STORAGE_KEY_USER); setUser(null); setSpdvList([]); setPloList([]); };
 
-      // Map nhóm SPDV theo plo_code
       const spdvByPloMap = useMemo(() => {
         const m = {};
         spdvList.forEach(s => {
@@ -243,32 +215,6 @@
         const totalLines = new Set(ploList.map(p => p.line_ttgp).filter(Boolean)).size;
         return { totalSpdv, totalPlo, mappedSpdv, unmappedSpdv, mappedPct, totalLines };
       }, [spdvList, ploList]);
-
-      // Biểu đồ 1: Top PLO theo số lượng SPDV gắn kết
-      const chartPloData = useMemo(() => {
-        const arr = ploList.map(p => ({
-          label: p.plo_code,
-          cnt: (spdvByPloMap[p.plo_code] || []).length
-        })).sort((a, b) => b.cnt - a.cnt).slice(0, 10);
-        return {
-          labels: arr.map(x => x.label),
-          datasets: [{ label: 'Số SPDV gắn PLO', data: arr.map(x => x.cnt), backgroundColor: '#0094D9', borderRadius: 6 }]
-        };
-      }, [ploList, spdvByPloMap]);
-
-      // Biểu đồ 2: Phân bổ SPDV theo Nhóm SPDV
-      const chartNhomData = useMemo(() => {
-        const map = {};
-        spdvList.forEach(s => {
-          const k = s.nhom_spdv || 'Chưa phân nhóm';
-          map[k] = (map[k] || 0) + 1;
-        });
-        const sorted = Object.entries(map).sort((a, b) => b[1] - a[1]).slice(0, 8);
-        return {
-          labels: sorted.map(x => x[0]),
-          datasets: [{ label: 'Số lượng SPDV', data: sorted.map(x => x[1]), backgroundColor: '#003B7A', borderRadius: 6 }]
-        };
-      }, [spdvList]);
 
       const navItems = [
         { id: 'p1', label: 'Tổng quan SXKD', icon: 'fa-chart-line', href: 'index.html' },
@@ -339,7 +285,7 @@
               <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
                 <div>
                   <div className="text-[11px] font-bold uppercase tracking-wider text-[#0094D9]">Phần 8 • DMSPDV &amp; DMPLO</div>
-                  <h1 className="text-lg font-extrabold text-[#003B7A]">Danh mục SPDV &amp; Product Line (PLO)</h1>
+                  <h1 className="text-lg font-extrabold text-[#003B7A]">Danh mục Chuẩn SPDV &amp; Product Line (PLO)</h1>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -364,7 +310,7 @@
             </header>
 
             <main className="flex-1 p-6 space-y-5 max-w-[1600px] w-full mx-auto">
-              {/* TẦNG 1: 4 THẺ KPI DANH MỤC */}
+              {/* 4 THẺ KPI TỔNG QUAN DANH MỤC */}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#003B7A]">
                   <div className="text-xs font-bold text-slate-500 uppercase">Tổng số SPDV (DMSPDV)</div>
@@ -405,27 +351,7 @@
                 </div>
               </div>
 
-              {/* TẦNG 2: 2 BIỂU ĐỒ */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <ChartBox
-                  id="chartPlo"
-                  title="Top PLO theo Số lượng SPDV đang quản lý"
-                  subtitle="Thống kê mật độ sản phẩm dịch vụ trên từng Product Line"
-                  type="bar"
-                  data={chartPloData}
-                  options={{ indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true } } }}
-                />
-                <ChartBox
-                  id="chartNhom"
-                  title="Cơ cấu Danh mục theo Nhóm SPDV"
-                  subtitle="Nguồn: Sheet DMSPDV"
-                  type="bar"
-                  data={chartNhomData}
-                  options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }}
-                />
-              </div>
-
-              {/* TẦNG 3: BẢNG 2 LOẠI DANH MỤC */}
+              {/* BẢNG 2 LOẠI DANH MỤC */}
               <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                 <div className="p-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2">
@@ -459,7 +385,6 @@
                 </div>
 
                 {activeView === "plo" ? (
-                  /* TAB 2: DANH MỤC PLO & SPDV GẮN VỚI PLO */
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
@@ -521,7 +446,6 @@
                     </table>
                   </div>
                 ) : (
-                  /* TAB 1: DANH MỤC SPDV */
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
