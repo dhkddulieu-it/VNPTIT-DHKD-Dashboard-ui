@@ -82,11 +82,6 @@
     // ================== HELPER ĐỊNH DẠNG & NGHIỆP VỤ PHÁP LÝ ==================
     const fmt = (n, dec = 0) => Number(n || 0).toLocaleString('vi-VN', { minimumFractionDigits: dec, maximumFractionDigits: dec });
 
-    const getStageOrder = (name) => {
-      const m = String(name || '').trim().match(/^(\d+)\s*\./);
-      return m ? parseInt(m[1], 10) : Number.MAX_SAFE_INTEGER;
-    };
-
     // Kiểm tra nhiệm vụ đã chuyển hóa sang CHKD (KPI 2)
     function isConvertedToChkd(nv) {
       const link = String(nv.ma_chkd_link || '').trim();
@@ -119,141 +114,6 @@
       if (isCompetitorThreat(row) || Number(row.sl_loi_dq || 0) > 0 || (row.dexuat_chidao && !row.chidao_lanhdao)) return "Đỏ";
       if (!isConvertedToChkd(row) && Number(row.kinh_phi_du_kien || 0) >= 20000) return "Vàng";
       return "Xanh";
-    }
-
-    // ================== TẦNG 2: DẢI MŨI TÊN TIẾN TRÌNH KHAI THÁC NHIỆM VỤ ==================
-    function TaskStageRibbon({ tasks, masterStages, selectedStage, onSelectStage }) {
-      const [isExpanded, setIsExpanded] = useState(false);
-      const STAGE_COLORS = ['#0052B4', '#008B8B', '#0094D9', '#EAB308', '#EA580C', '#00B050', '#D83A3A', '#003B7A'];
-
-      const stages = useMemo(() => {
-        const totalBudgetAll = (tasks || []).reduce((s, d) => s + Number(d.kinh_phi_du_kien || 0), 0);
-        const map = new Map();
-
-        (masterStages || []).forEach(stName => {
-          const clean = String(stName || '').trim();
-          if (clean) {
-            map.set(clean.toLowerCase(), { name: clean, count: 0, budget: 0, chkdCount: 0, alertCount: 0 });
-          }
-        });
-
-        (tasks || []).forEach(t => {
-          const rawName = String(t.trang_thai_khai_thac || 'Chưa cập nhật trạng thái').trim();
-          const key = rawName.toLowerCase();
-          if (!map.has(key)) {
-            map.set(key, { name: rawName, count: 0, budget: 0, chkdCount: 0, alertCount: 0 });
-          }
-          const item = map.get(key);
-          item.count += 1;
-          item.budget += Number(t.kinh_phi_du_kien || 0);
-          if (isConvertedToChkd(t)) item.chkdCount += 1;
-          if (getAlertLevel(t) === 'Đỏ') item.alertCount += 1;
-        });
-
-        return Array.from(map.values())
-          .sort((a, b) => getStageOrder(a.name) - getStageOrder(b.name) || a.name.localeCompare(b.name, 'vi'))
-          .map((item, idx) => ({
-            ...item,
-            color: item.name.toLowerCase().includes('đối thủ') ? '#D83A3A'
-              : (item.name.toLowerCase().includes('chkd') || item.name.toLowerCase().includes('chuyển hóa')) ? '#00B050'
-              : STAGE_COLORS[idx % STAGE_COLORS.length],
-            pct: totalBudgetAll > 0 ? (item.budget / totalBudgetAll) * 100 : 0
-          }));
-      }, [tasks, masterStages]);
-
-      const hiddenCount = Math.max(0, stages.length - 8);
-
-      return (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div>
-              <h3 className="text-sm font-bold text-[#003B7A] uppercase tracking-wide">
-                Tiến trình Khai thác & Chuyển hóa Nhiệm vụ CĐS (Đơn vị: Triệu đồng)
-              </h3>
-              <p className="text-xs text-slate-500">
-                Theo dõi chuyển dịch từ Nhiệm vụ Đề án sang Cơ hội Kinh doanh (CHKD) • Bấm vào từng mũi tên để lọc bảng
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2">
-              {selectedStage !== 'ALL' && (
-                <button
-                  onClick={() => onSelectStage('ALL')}
-                  className="px-2.5 py-1.5 rounded-lg bg-sky-50 text-[#0094D9] hover:bg-sky-100 text-xs font-bold transition"
-                >
-                  <i className="fa-solid fa-rotate-left mr-1"></i>Xem tất cả trạng thái
-                </button>
-              )}
-              {stages.length > 0 && (
-                <button
-                  onClick={() => setIsExpanded(!isExpanded)}
-                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[#003B7A] text-xs font-bold flex items-center gap-1.5 transition"
-                >
-                  <i className={`fa-solid ${isExpanded ? 'fa-compress' : 'fa-expand'}`}></i>
-                  {isExpanded ? 'Thu gọn (8 bước)' : hiddenCount > 0 ? `Mở rộng (+${hiddenCount} bước)` : 'Mở rộng'}
-                </button>
-              )}
-            </div>
-          </div>
-
-          {stages.length === 0 ? (
-            <div className="py-6 text-center text-xs text-slate-400">Chưa có dữ liệu trạng thái khai thác nhiệm vụ.</div>
-          ) : (
-            <div className={isExpanded ? 'w-full overflow-x-auto pb-2' : 'w-full overflow-x-hidden'}>
-              <div className="grid grid-flow-col auto-cols-[minmax(145px,1fr)] lg:auto-cols-[calc((100%-28px)/8)] w-full gap-1">
-                {stages.map((st, idx) => {
-                  const isActive = String(selectedStage || '').toLowerCase() === st.name.toLowerCase();
-                  const isDimmed = selectedStage !== 'ALL' && !isActive;
-                  const isEmpty = st.count === 0;
-                  const clipPath = idx === 0
-                    ? 'polygon(0% 0%, calc(100% - 9px) 0%, 100% 50%, calc(100% - 9px) 100%, 0% 100%)'
-                    : 'polygon(0% 0%, calc(100% - 9px) 0%, 100% 50%, calc(100% - 9px) 100%, 0% 100%, 9px 50%)';
-
-                  return (
-                    <div
-                      key={st.name}
-                      onClick={() => onSelectStage(isActive ? 'ALL' : st.name)}
-                      className={`cursor-pointer rounded-xl border transition-all flex flex-col overflow-hidden min-w-0 ${
-                        isActive ? 'ring-2 ring-[#003B7A] border-[#003B7A] shadow-md' : 'border-slate-200 hover:border-slate-300'
-                      } ${isDimmed ? 'opacity-45' : 'opacity-100'}`}
-                    >
-                      <div
-                        style={{ backgroundColor: st.color, clipPath }}
-                        className={`h-9 ${idx === 0 ? 'px-2.5' : 'pl-3 pr-2.5'} flex items-center justify-center text-white font-extrabold text-[9.5px] uppercase tracking-tight text-center leading-[1.15]`}
-                        title={st.name}
-                      >
-                        <span className="line-clamp-2">{st.name}</span>
-                      </div>
-
-                      <div className={`p-2 text-center flex-1 flex flex-col justify-center space-y-0.5 ${isEmpty ? 'bg-slate-50/30' : 'bg-slate-50/70'}`}>
-                        <div className="text-[11px] text-slate-600 truncate">
-                          <b className={`text-xs font-extrabold ${isEmpty ? 'text-slate-400' : 'text-slate-900'}`}>{fmt(st.count)}</b> Nhiệm vụ
-                        </div>
-                        <div className={`text-sm font-extrabold truncate ${isEmpty ? 'text-slate-400' : 'text-[#003B7A]'}`}>
-                          {fmt(st.budget)} tr
-                        </div>
-                        <div className={`text-[11px] font-bold ${isEmpty ? 'text-slate-400' : 'text-slate-700'}`}>
-                          {fmt(st.pct, 2)}%
-                        </div>
-                        <div className="pt-1 border-t border-slate-100 flex flex-wrap items-center justify-center gap-1 text-[9.5px]">
-                          <span className={`font-bold truncate ${isEmpty ? 'text-slate-400' : 'text-[#00B050]'}`}>
-                            CHKD: {fmt(st.chkdCount)}
-                          </span>
-                          {st.alertCount > 0 && (
-                            <span className="px-1 py-0.2 rounded bg-red-100 text-[#D83A3A] font-bold shrink-0">
-                              {st.alertCount} Đỏ
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-      );
     }
 
     // ================== COMPONENT BIỂU ĐỒ CHART.JS ==================
@@ -346,19 +206,16 @@
       const [sidebarOpen, setSidebarOpen] = useState(true);
       const [phapLyList, setPhapLyList] = useState([]);   // 00_PHAPLY_CDS
       const [nhiemVuList, setNhiemVuList] = useState([]); // 01_PHAPLY_NHIEMVU
-      const [taskStages, setTaskStages] = useState([]);
       const [updatedAt, setUpdatedAt] = useState("");
       const [loading, setLoading] = useState(false);
       const [authError, setAuthError] = useState("");
 
-      // Bộ lọc điều hành đa chiều
+      // 5 Dropdown điều hướng tại Header Hàng 2: Địa bàn, Thể loại VB, Nhóm SPDV, Luồng SPDV, PLO
       const [fTinh, setFTinh] = useState("ALL");
       const [fTheLoai, setFTheLoai] = useState("ALL");
-      const [fTruCot, setFTruCot] = useState("ALL");
+      const [fNhom, setFNhom] = useState("ALL");
+      const [fLuong, setFLuong] = useState("ALL");
       const [fPlo, setFPlo] = useState("ALL");
-      const [fVon, setFVon] = useState("ALL");
-      const [fStage, setFStage] = useState("ALL");
-      const [fAlert, setFAlert] = useState("ALL");
 
       // Điều hướng bảng & phân trang
       const [summaryTab, setSummaryTab] = useState("TTP"); // 'TTP' | 'PLO'
@@ -390,7 +247,6 @@
             setUser(json.user);
             setPhapLyList(json.phapLy || []);
             setNhiemVuList(json.nhiemVu || []);
-            setTaskStages(json.taskStages || []);
             setUpdatedAt(json.updatedAt || '');
           }
         } catch (err) {
@@ -404,7 +260,7 @@
         if (user && user.email) fetchData(user.email);
       }, []);
 
-      useEffect(() => { setPage(1); }, [fTinh, fTheLoai, fTruCot, fPlo, fVon, fStage, fAlert, quickTab, search, activeView]);
+      useEffect(() => { setPage(1); }, [fTinh, fTheLoai, fNhom, fLuong, fPlo, quickTab, search, activeView]);
 
       const handleLogout = () => {
         localStorage.removeItem(STORAGE_KEY_USER);
@@ -416,18 +272,16 @@
       const resetAllFilters = () => {
         setFTinh("ALL");
         setFTheLoai("ALL");
-        setFTruCot("ALL");
+        setFNhom("ALL");
+        setFLuong("ALL");
         setFPlo("ALL");
-        setFVon("ALL");
-        setFStage("ALL");
-        setFAlert("ALL");
         setQuickTab("ALL");
         setSearch("");
       };
 
-      const hasActiveFilter = fTinh !== "ALL" || fTheLoai !== "ALL" || fTruCot !== "ALL" || fPlo !== "ALL" || fVon !== "ALL" || fStage !== "ALL" || fAlert !== "ALL" || quickTab !== "ALL" || search.trim() !== "";
+      const hasActiveFilter = fTinh !== "ALL" || fTheLoai !== "ALL" || fNhom !== "ALL" || fLuong !== "ALL" || fPlo !== "ALL" || quickTab !== "ALL" || search.trim() !== "";
 
-      // Ghi chỉ đạo Lãnh đạo trực tiếp về Google Sheets (doPost đã hỗ trợ target: 'phaply' và 'nhiemvu')
+      // Ghi chỉ đạo Lãnh đạo trực tiếp về Google Sheets (target: 'nhiemvu' | 'phaply')
       const handleSaveChiDao = async () => {
         if (!modalRecord) return;
         const isTask = modalRecord.type === 'nhiemvu';
@@ -467,54 +321,46 @@
         return m;
       }, [phapLyList]);
 
-      // Danh sách tùy chọn cho thanh bộ lọc
-      const filterOpts = useMemo(() => {
-        const stageSet = new Set(taskStages || []);
-        nhiemVuList.forEach(n => { if (n.trang_thai_khai_thac) stageSet.add(String(n.trang_thai_khai_thac).trim()); });
-        return {
-          tinh: [...new Set([...phapLyList.map(p => p.ma_tinh), ...nhiemVuList.map(n => n.ma_tinh)].filter(Boolean))].sort(),
-          theLoai: [...new Set(phapLyList.map(p => p.the_loai_vb).filter(Boolean))].sort(),
-          truCot: [...new Set(nhiemVuList.map(n => n.nhom_tru_cot).filter(Boolean))].sort(),
-          plo: [...new Set(nhiemVuList.map(n => n.plo_code || '(Chưa gán)'))].sort(),
-          von: [...new Set(nhiemVuList.map(n => n.tinh_trang_von).filter(Boolean))].sort(),
-          stage: Array.from(stageSet).sort((a, b) => getStageOrder(a) - getStageOrder(b) || a.localeCompare(b, 'vi'))
-        };
-      }, [phapLyList, nhiemVuList, taskStages]);
+      // Danh sách tùy chọn cho 5 dropdown: Địa bàn, Thể loại VB, Nhóm SPDV, Luồng SPDV, PLO
+      const filterOpts = useMemo(() => ({
+        tinh: [...new Set([...phapLyList.map(p => p.ma_tinh), ...nhiemVuList.map(n => n.ma_tinh)].filter(Boolean))].sort(),
+        theLoai: [...new Set(phapLyList.map(p => p.the_loai_vb).filter(Boolean))].sort(),
+        nhom: [...new Set(nhiemVuList.map(n => n.nhomspdv_code).filter(Boolean))].sort(),
+        luong: [...new Set(nhiemVuList.map(n => n.luong_spdv).filter(Boolean))].sort(),
+        plo: [...new Set(nhiemVuList.map(n => n.plo_code).filter(Boolean))].sort()
+      }), [phapLyList, nhiemVuList]);
 
-      // Dữ liệu Nhiệm vụ trước khi lọc Trạng thái khai thác (để Dải tiến trình Tầng 2 đủ tỷ trọng)
-      const preStageTasks = useMemo(() => {
+      // Dữ liệu Nhiệm vụ sau khi áp dụng 5 dropdown lọc
+      const baseFilteredTasks = useMemo(() => {
         return nhiemVuList.filter(n => {
           if (fTinh !== "ALL" && n.ma_tinh !== fTinh) return false;
-          if (fTruCot !== "ALL" && (n.nhom_tru_cot || '') !== fTruCot) return false;
-          const ploVal = n.plo_code || '(Chưa gán)';
-          if (fPlo !== "ALL" && ploVal !== fPlo) return false;
-          if (fVon !== "ALL" && (n.tinh_trang_von || '') !== fVon) return false;
+          if (fNhom !== "ALL" && (n.nhomspdv_code || '') !== fNhom) return false;
+          if (fLuong !== "ALL" && (n.luong_spdv || '') !== fLuong) return false;
+          if (fPlo !== "ALL" && (n.plo_code || '') !== fPlo) return false;
           if (fTheLoai !== "ALL") {
             const parent = phapLyMap.get(String(n.phaply_id || '').trim().toUpperCase());
             if (!parent || parent.the_loai_vb !== fTheLoai) return false;
           }
-          if (fAlert !== "ALL" && getAlertLevel(n) !== fAlert) return false;
           return true;
         });
-      }, [nhiemVuList, phapLyMap, fTinh, fTheLoai, fTruCot, fPlo, fVon, fAlert]);
+      }, [nhiemVuList, phapLyMap, fTinh, fTheLoai, fNhom, fLuong, fPlo]);
 
-      // Dữ liệu Nhiệm vụ sau khi áp dụng toàn bộ bộ lọc chính
-      const baseFilteredTasks = useMemo(() => {
-        if (fStage === "ALL") return preStageTasks;
-        return preStageTasks.filter(n => String(n.trang_thai_khai_thac || 'Chưa cập nhật trạng thái').trim().toLowerCase() === fStage.toLowerCase());
-      }, [preStageTasks, fStage]);
-
-      // Dữ liệu Văn bản Pháp lý sau bộ lọc
+      // Dữ liệu Văn bản Pháp lý đồng bộ theo bộ lọc (khi lọc Nhóm/Luồng/PLO sẽ giữ VB có nhiệm vụ con khớp)
       const baseFilteredPhapLy = useMemo(() => {
+        const hasTaskChildFilter = fNhom !== "ALL" || fLuong !== "ALL" || fPlo !== "ALL";
+        const matchedDocIds = hasTaskChildFilter
+          ? new Set(baseFilteredTasks.map(n => String(n.phaply_id || '').trim().toUpperCase()))
+          : null;
+
         return phapLyList.filter(p => {
           if (fTinh !== "ALL" && p.ma_tinh !== fTinh) return false;
           if (fTheLoai !== "ALL" && p.the_loai_vb !== fTheLoai) return false;
-          if (fAlert !== "ALL" && getAlertLevel(p) !== fAlert) return false;
+          if (matchedDocIds && !matchedDocIds.has(String(p.phaply_id || '').trim().toUpperCase())) return false;
           return true;
         });
-      }, [phapLyList, fTinh, fTheLoai, fAlert]);
+      }, [phapLyList, baseFilteredTasks, fTinh, fTheLoai, fNhom, fLuong, fPlo]);
 
-      // Lọc thêm QuickTab & Search cho Bảng Tầng 5
+      // Lọc thêm QuickTab & Search cho Bảng chi tiết
       const filteredTasks = useMemo(() => {
         return baseFilteredTasks.filter(n => {
           if (quickTab === "CHKD" && !isConvertedToChkd(n)) return false;
@@ -576,8 +422,7 @@
         };
       }, [baseFilteredPhapLy, baseFilteredTasks]);
 
-      // ================== TẦNG 3: 2 BIỂU ĐỒ PHÂN TÍCH ==================
-      // Biểu đồ 1: Kinh phí Nhiệm vụ theo Trụ cột CĐS (tr)
+      // ================== BIỂU ĐỒ PHÂN TÍCH TRỤ CỘT & ĐỊA BÀN ==================
       const chartTruCotData = useMemo(() => {
         const map = {};
         baseFilteredTasks.forEach(n => {
@@ -596,7 +441,6 @@
         };
       }, [baseFilteredTasks]);
 
-      // Biểu đồ 2: Top 10 Địa bàn theo Kinh phí Nhiệm vụ CĐS (tr)
       const chartTopTtpData = useMemo(() => {
         const map = {};
         baseFilteredTasks.forEach(n => {
@@ -619,7 +463,7 @@
         };
       }, [baseFilteredTasks]);
 
-      // ================== TẦNG 4: BẢNG TỔNG HỢP NHANH (TTP / PLO) ==================
+      // ================== BẢNG TỔNG HỢP NHANH (TTP / PLO) ==================
       const summaryRows = useMemo(() => {
         const map = {};
         if (summaryTab === "TTP") {
@@ -645,7 +489,7 @@
         return Object.values(map).sort((a, b) => b.budget - a.budget);
       }, [baseFilteredPhapLy, baseFilteredTasks, summaryTab]);
 
-      // Phân trang Tầng 5
+      // Phân trang bảng chi tiết
       const activeList = activeView === "nhiemvu" ? filteredTasks : filteredPhapLy;
       const totalPages = Math.max(1, Math.ceil(activeList.length / PAGE_SIZE));
       const pagedRows = useMemo(() => {
@@ -714,28 +558,45 @@
 
           {/* =============== KHUNG NỘI DUNG CHÍNH =============== */}
           <div className="flex-1 flex flex-col min-w-0">
-            {/* HEADER STICKY CAO lg:h-28 (112px) */}
+            {/* HEADER STICKY CAO lg:h-28 (112px) - HÀNG 1 GIỐNG INDEX.HTML, HÀNG 2 GỒM 5 DROPDOWN */}
             <header className="bg-white border-b border-slate-200 px-6 py-2.5 lg:py-0 lg:h-28 flex flex-col justify-center sticky top-0 z-10 shadow-sm shrink-0">
-              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 pb-2">
-                <div className="min-w-0">
+              {/* Hàng 1: Tiêu đề bên trái • User + Email + Đăng xuất nằm ngang bên phải */}
+              <div className="flex items-center justify-between gap-4 pb-2 min-w-0">
+                <div className="min-w-0 shrink-0">
                   <div className="text-[11px] font-bold uppercase tracking-wider text-[#0094D9]">
                     PHẦN 2 • 00_PHAPLY_CDS & 01_PHAPLY_NHIEMVU
                   </div>
-                  <h1 className="text-lg font-extrabold text-[#003B7A] leading-tight truncate">
+                  <h1 className="text-lg font-extrabold text-[#003B7A] leading-tight">
                     Khung pháp lý CĐS & Khai thác Nhiệm vụ Địa phương
                   </h1>
                 </div>
 
-                <div className="flex items-center justify-end gap-3 min-w-0">
+                <div className="flex items-center justify-end gap-3 min-w-0 flex-1">
                   <div className="text-right min-w-0">
-                    <div className="text-xs font-extrabold text-slate-800 truncate">{user.name}</div>
+                    {/* Username nằm ngang hàng với Email đăng nhập */}
+                    <div className="flex items-center justify-end gap-1.5 min-w-0 text-xs">
+                      <span className="font-extrabold text-slate-800 truncate">
+                        Quyền đăng nhập: {user.name}
+                      </span>
+                      {user.email && (
+                        <span
+                          className="text-[11px] font-semibold text-[#0094D9] bg-sky-50 border border-sky-200/80 px-1.5 py-[1px] rounded truncate max-w-[190px] shrink-0"
+                          title={user.email}
+                        >
+                          {user.email}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Vai trò & Phạm vi địa bàn (tự rút gọn bằng ... khi quá dài) */}
                     <div
-                      className="text-[11px] text-slate-500 truncate max-w-[240px] sm:max-w-md xl:max-w-2xl"
+                      className="text-[11px] text-slate-500 truncate mt-0.5"
                       title={`${user.role} • ${user.scope}`}
                     >
                       {user.role} • {user.scope}
                     </div>
                   </div>
+
                   <button
                     onClick={handleLogout}
                     className="px-3 py-1.5 rounded-lg border border-red-200 bg-red-50/70 hover:bg-red-100 text-[#D83A3A] text-xs font-bold flex items-center gap-1.5 transition shrink-0"
@@ -745,43 +606,63 @@
                 </div>
               </div>
 
-              {/* Hàng 2: Bộ lọc đa chiều & Nút Đồng bộ */}
-              <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <select value={fTinh} onChange={e => setFTinh(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0094D9]">
+              {/* Hàng 2: 5 Dropdown (Địa bàn, Thể loại VB, Nhóm SPDV, Luồng SPDV, PLO) • Nút Đồng bộ */}
+              <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 min-w-0">
+                <div className="flex items-center gap-2 overflow-x-auto min-w-0">
+                  {/* 1. Địa bàn */}
+                  <select
+                    value={fTinh}
+                    onChange={e => setFTinh(e.target.value)}
+                    className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-0 focus:border-slate-300 shrink-0"
+                  >
                     <option value="ALL">Địa bàn: Tất cả</option>
                     {filterOpts.tinh.map(v => <option key={v} value={v}>{v}</option>)}
                   </select>
-                  <select value={fTheLoai} onChange={e => setFTheLoai(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0094D9]">
+
+                  {/* 2. Thể loại VB */}
+                  <select
+                    value={fTheLoai}
+                    onChange={e => setFTheLoai(e.target.value)}
+                    className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-0 focus:border-slate-300 shrink-0"
+                  >
                     <option value="ALL">Thể loại VB: Tất cả</option>
                     {filterOpts.theLoai.map(v => <option key={v} value={v}>{v}</option>)}
                   </select>
-                  <select value={fTruCot} onChange={e => setFTruCot(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0094D9]">
-                    <option value="ALL">Trụ cột CĐS: Tất cả</option>
-                    {filterOpts.truCot.map(v => <option key={v} value={v}>{v}</option>)}
+
+                  {/* 3. Nhóm SPDV */}
+                  <select
+                    value={fNhom}
+                    onChange={e => setFNhom(e.target.value)}
+                    className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-0 focus:border-slate-300 shrink-0"
+                  >
+                    <option value="ALL">Nhóm SPDV: Tất cả</option>
+                    {filterOpts.nhom.map(v => <option key={v} value={v}>{v}</option>)}
                   </select>
-                  <select value={fPlo} onChange={e => setFPlo(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0094D9]">
+
+                  {/* 4. Luồng SPDV */}
+                  <select
+                    value={fLuong}
+                    onChange={e => setFLuong(e.target.value)}
+                    className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-0 focus:border-slate-300 shrink-0"
+                  >
+                    <option value="ALL">Luồng SPDV: Tất cả</option>
+                    {filterOpts.luong.map(v => <option key={v} value={v}>{v}</option>)}
+                  </select>
+
+                  {/* 5. PLO */}
+                  <select
+                    value={fPlo}
+                    onChange={e => setFPlo(e.target.value)}
+                    className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-0 focus:border-slate-300 shrink-0"
+                  >
                     <option value="ALL">PLO: Tất cả</option>
                     {filterOpts.plo.map(v => <option key={v} value={v}>{v}</option>)}
                   </select>
-                  <select value={fVon} onChange={e => setFVon(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0094D9]">
-                    <option value="ALL">Tình trạng vốn: Tất cả</option>
-                    {filterOpts.von.map(v => <option key={v} value={v}>{v}</option>)}
-                  </select>
-                  <select value={fStage} onChange={e => setFStage(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0094D9]">
-                    <option value="ALL">Khai thác: Tất cả</option>
-                    {filterOpts.stage.map(v => <option key={v} value={v}>{v}</option>)}
-                  </select>
-                  <select value={fAlert} onChange={e => setFAlert(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0094D9]">
-                    <option value="ALL">Cảnh báo: Tất cả</option>
-                    <option value="Đỏ">🔴 Đỏ</option>
-                    <option value="Vàng">🟡 Vàng</option>
-                    <option value="Xanh">🟢 Xanh</option>
-                  </select>
+
                   {hasActiveFilter && (
                     <button
                       onClick={resetAllFilters}
-                      className="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-xs font-bold flex items-center gap-1 transition"
+                      className="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-xs font-bold flex items-center gap-1 transition shrink-0"
                     >
                       <i className="fa-solid fa-filter-circle-xmark"></i> Xóa lọc
                     </button>
@@ -877,15 +758,7 @@
                 </div>
               </div>
 
-              {/* =============== TẦNG 2: DẢI MŨI TÊN TIẾN TRÌNH KHAI THÁC NHIỆM VỤ =============== */}
-              <TaskStageRibbon
-                tasks={preStageTasks}
-                masterStages={taskStages}
-                selectedStage={fStage}
-                onSelectStage={setFStage}
-              />
-
-              {/* =============== TẦNG 3: 2 BIỂU ĐỒ PHÂN TÍCH TRỤ CỘT & ĐỊA BÀN =============== */}
+              {/* =============== TẦNG 2: 2 BIỂU ĐỒ PHÂN TÍCH TRỤ CỘT & ĐỊA BÀN =============== */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <ChartBox
                   id="chartTruCot"
@@ -913,7 +786,7 @@
                 />
               </div>
 
-              {/* =============== TẦNG 4: BẢNG TỔNG HỢP ĐIỀU HÀNH NHANH (TTP / PLO) =============== */}
+              {/* =============== TẦNG 3: BẢNG TỔNG HỢP ĐIỀU HÀNH NHANH (TTP / PLO) =============== */}
               <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                 <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60">
                   <div className="flex items-center gap-2">
@@ -1008,7 +881,7 @@
                 )}
               </div>
 
-              {/* =============== TẦNG 5: BẢNG CHI TIẾT NHIỆM VỤ & VĂN BẢN PHÁP LÝ =============== */}
+              {/* =============== TẦNG 4: BẢNG CHI TIẾT NHIỆM VỤ & VĂN BẢN PHÁP LÝ =============== */}
               <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                 <div className="p-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2">
@@ -1310,7 +1183,6 @@
                         <div><span className="text-slate-400">Giai đoạn / Ngân sách:</span><b className="block text-[#003B7A]">{modalRecord.data.giai_doan_ap_dung || '—'} • {fmt(modalRecord.data.tong_ngan_sach_du_kien)} tr</b></div>
                       </div>
 
-                      {/* Danh sách Nhiệm vụ con thuộc Văn bản Pháp lý này (1:N) */}
                       <div>
                         <div className="font-bold text-[#003B7A] mb-1.5 uppercase text-[11px]">
                           Danh sách Nhiệm vụ bóc tách thuộc văn bản ({childTasksOfModalDoc.length} NV)
