@@ -55,6 +55,12 @@
     // ================== HELPER ĐỊNH DẠNG & CẢNH BÁO ==================
     const fmt = (n, dec = 0) => Number(n || 0).toLocaleString('vi-VN', { minimumFractionDigits: dec, maximumFractionDigits: dec });
 
+    // 1. Thêm helper tách số thứ tự đứng trước dấu "." (đặt cạnh các hàm helper ở đầu script)
+    const getStageOrder = (name) => {
+      const m = String(name || '').trim().match(/^(\d+)\s*\./);
+      return m ? parseInt(m[1], 10) : Number.MAX_SAFE_INTEGER; // Không có số sẽ đẩy về cuối
+    };
+    
     function isSlipped(d) {
       if (String(d.trang_thai || '').toUpperCase() !== 'OPEN') return false;
       if (!d.ngay_dukienchot) return false;
@@ -112,6 +118,15 @@
           if (isStalled(d)) item.stalled += 1;
         });
 
+        // 2. Trong component PipelineRibbon: sắp xếp mảng stages trước khi gán màu & tính %
+        return Array.from(map.values())
+          .sort((a, b) => getStageOrder(a.name) - getStageOrder(b.name) || a.name.localeCompare(b.name, 'vi'))
+          .map((item, idx) => ({
+            ...item,
+            color: STAGE_COLORS[idx % STAGE_COLORS.length],
+            pct: totalBudgetAll > 0 ? (item.budget / totalBudgetAll) * 100 : 0
+          }));
+        
         return Array.from(map.values()).map((item, idx) => ({
           ...item,
           color: STAGE_COLORS[idx % STAGE_COLORS.length],
@@ -398,6 +413,7 @@
         }
       };
 
+      // 3. Trong App() -> filterOpts: đồng bộ thứ tự cho dropdown lọc "Giai đoạn"
       const filterOpts = useMemo(() => {
         const stageSet = new Set(pipelineStages);
         deals.forEach(d => { if (d.trangthai_pipeline) stageSet.add(String(d.trangthai_pipeline).trim()); });
@@ -406,7 +422,7 @@
           nhom: [...new Set(deals.map(d => d.nhomspdv_code).filter(Boolean))].sort(),
           plo: [...new Set(deals.map(d => d.plo_code || '(Chưa gán)'))].sort(),
           trangThai: [...new Set(deals.map(d => d.trang_thai).filter(Boolean))].sort(),
-          stage: Array.from(stageSet)
+          stage: Array.from(stageSet).sort((a, b) => getStageOrder(a) - getStageOrder(b) || a.localeCompare(b, 'vi'))
         };
       }, [deals, pipelineStages]);
 
