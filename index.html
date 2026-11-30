@@ -561,9 +561,9 @@
             className={`${sidebarOpen ? 'w-52' : 'w-14'} shrink-0 text-white flex flex-col transition-all duration-200 z-30 shadow-xl select-none`}
           >
             {/* Logo VNPT-IT • KDGP & Nút mở rộng/thu gọn menu */}
-            <div className={`h-16 px-3 flex items-center ${sidebarOpen ? 'justify-between' : 'justify-center'} border-b border-white/10 shrink-0`}>
+            <div className={`h-20 lg:h-28 px-3 flex items-center ${sidebarOpen ? 'justify-between' : 'justify-center'} border-b border-white/10 shrink-0`}>
               {sidebarOpen && (
-                <div className="flex items-center gap-2 overflow-hidden">
+                <div className="flex items-center gap-2.5 overflow-hidden">
                   <VnptLogo size="sm" />
                   <div className="leading-tight truncate">
                     <div className="text-xs font-extrabold tracking-wide">VNPT-IT • KDGP</div>
@@ -601,9 +601,8 @@
 
           {/* =============== KHUNG PHẢI: HEADER CỐ ĐỊNH + CONTENT CUỘN ĐỘC LẬP =============== */}
           <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-
             {/* HEADER 2 DÒNG CỐ ĐỊNH */}
-            <header className="bg-white border-b border-slate-200 px-6 py-3 shrink-0 shadow-xs z-20">
+            <header className="lg:h-28 bg-white border-b border-slate-200 px-6 py-2.5 flex flex-col justify-center shrink-0 shadow-xs z-20">
               {/* Dòng 1: Tiêu đề + Thông tin đăng nhập & Đăng xuất canh phải */}
               <div className="flex flex-wrap items-center justify-between gap-3 pb-2.5 border-b border-slate-100">
                 <div>
