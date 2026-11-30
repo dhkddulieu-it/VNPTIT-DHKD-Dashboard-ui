@@ -912,29 +912,33 @@
             </div>
           </div>
 
-          {/* =============== MODAL SOI TOP DEAL GÁNH FORECAST =============== */}
+          {/* =============== MODAL SOI TOP DEAL GÁNH FORECAST (75% MÀN HÌNH) =============== */}
           {detailGroup && (
             <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-              <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden">
-                <div className="bg-[#003B7A] text-white px-5 py-3.5 flex justify-between items-center">
+              {/* Khung popup chiếm 75% chiều rộng & 75% chiều cao viewport */}
+              <div className="bg-white rounded-2xl shadow-2xl w-[75vw] h-[75vh] flex flex-col overflow-hidden">
+                
+                {/* Header cố định phía trên */}
+                <div className="bg-[#003B7A] text-white px-6 py-4 flex justify-between items-center shrink-0">
                   <div>
-                    <div className="text-[10px] uppercase text-sky-300">Kỳ đến {fThang}</div>
+                    <div className="text-[11px] uppercase text-sky-300">Kỳ đến {fThang}</div>
                     <h2 className="text-base font-bold">{detailGroup.key} — {detailGroup.scenario.label}</h2>
                   </div>
-                  <button onClick={() => setDetailGroup(null)} className="text-white/70 hover:text-white">
+                  <button onClick={() => setDetailGroup(null)} className="text-white/70 hover:text-white p-1">
                     <i className="fa-solid fa-xmark text-lg"></i>
                   </button>
                 </div>
 
-                <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
-                    <div><span className="text-slate-400">TH LK / KH 12T:</span><b className="block text-[#003B7A]">{fmt(detailGroup.th)} / {fmt(detailGroup.kh)} tr</b></div>
-                    <div><span className="text-slate-400">Gap cần bù:</span><b className="block text-[#D83A3A]">{fmt(detailGroup.gap)} tr</b></div>
-                    <div><span className="text-slate-400">Dự báo OPEN:</span><b className="block text-[#0094D9]">{fmt(detailGroup.openForecast)} tr ({detailGroup.openCount} deal)</b></div>
-                    <div><span className="text-slate-400">Dự kiến HT / Net Gap:</span><b className="block">{fmt(detailGroup.projPct, 1)}% • Thiếu {fmt(detailGroup.netGap)} tr</b></div>
+                {/* Vùng nội dung tự giãn (flex-1) và cuộn độc lập */}
+                <div className="flex-1 p-6 space-y-4 overflow-y-auto text-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                    <div><span className="text-slate-400">TH LK / KH 12T:</span><b className="block text-sm text-[#003B7A] mt-0.5">{fmt(detailGroup.th)} / {fmt(detailGroup.kh)} tr</b></div>
+                    <div><span className="text-slate-400">Gap cần bù:</span><b className="block text-sm text-[#D83A3A] mt-0.5">{fmt(detailGroup.gap)} tr</b></div>
+                    <div><span className="text-slate-400">Dự báo OPEN:</span><b className="block text-sm text-[#0094D9] mt-0.5">{fmt(detailGroup.openForecast)} tr ({detailGroup.openCount} deal)</b></div>
+                    <div><span className="text-slate-400">Dự kiến HT / Net Gap:</span><b className="block text-sm mt-0.5">{fmt(detailGroup.projPct, 1)}% • Thiếu {fmt(detailGroup.netGap)} tr</b></div>
                   </div>
 
-                  <div className={`p-3 rounded-xl border ${
+                  <div className={`p-3.5 rounded-xl border ${
                     detailGroup.scenario.color === 'red' ? 'bg-red-50 border-red-200 text-red-900' :
                     detailGroup.scenario.color === 'yellow' ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900'
                   }`}>
@@ -947,38 +951,38 @@
                       Danh sách CHKD đang mở (OPEN) gánh Dự báo ({detailGroup.openDeals.length} cơ hội)
                     </div>
                     {detailGroup.openDeals.length === 0 ? (
-                      <div className="p-4 bg-slate-50 rounded-lg text-center text-slate-400">Chưa có cơ hội OPEN nào trong 03_PIPELINE_DUAN.</div>
+                      <div className="p-6 bg-slate-50 rounded-lg text-center text-slate-400">Chưa có cơ hội OPEN nào trong 03_PIPELINE_DUAN.</div>
                     ) : (
                       <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                        <table className="w-full text-left border-collapse text-[11px]">
+                        <table className="w-full text-left border-collapse text-xs">
                           <thead>
                             <tr className="bg-slate-50 text-[#003B7A] border-b border-slate-200">
-                              <th className="py-2 px-2.5">Mã CHKD / Dự án</th>
-                              <th className="py-2 px-2.5">Giai đoạn / Ngâm</th>
-                              <th className="py-2 px-2.5 text-right">Ngân sách</th>
-                              <th className="py-2 px-2.5 text-right">Win%</th>
-                              <th className="py-2 px-2.5 text-right">Dự báo</th>
+                              <th className="py-2.5 px-3">Mã CHKD / Dự án</th>
+                              <th className="py-2.5 px-3">Giai đoạn / Ngâm</th>
+                              <th className="py-2.5 px-3 text-right">Ngân sách</th>
+                              <th className="py-2.5 px-3 text-right">Win%</th>
+                              <th className="py-2.5 px-3 text-right">Dự báo</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
-                            {detailGroup.openDeals.slice(0, 15).map((d, i) => (
-                              <tr key={d.ma_chkd || i}>
-                                <td className="py-2 px-2.5">
+                            {detailGroup.openDeals.map((d, i) => (
+                              <tr key={d.ma_chkd || i} className="hover:bg-sky-50/40">
+                                <td className="py-2.5 px-3">
                                   <div className="font-bold text-slate-800">{d.ma_chkd}</div>
-                                  <div className="text-slate-600 line-clamp-1">{d.ten_duan}</div>
-                                  <div className="text-[10px] text-slate-400">{d.ten_khachhang} • Dự kiến chốt: {d.thang || d.ngay_dukienchot || '—'}</div>
+                                  <div className="text-slate-600">{d.ten_duan}</div>
+                                  <div className="text-[11px] text-slate-400">{d.ten_khachhang} • Dự kiến chốt: {d.thang || d.ngay_dukienchot || '—'}</div>
                                 </td>
-                                <td className="py-2 px-2.5">
+                                <td className="py-2.5 px-3">
                                   <div>{d.trangthai_pipeline || '—'}</div>
                                   {Number(d.songay_trangthai) > 30 && (
-                                    <span className="inline-block mt-0.5 px-1.5 py-0.5 bg-red-100 text-[#D83A3A] rounded font-bold text-[10px]">
+                                    <span className="inline-block mt-1 px-1.5 py-0.5 bg-red-100 text-[#D83A3A] rounded font-bold text-[10px]">
                                       Ngâm {d.songay_trangthai} ngày
                                     </span>
                                   )}
                                 </td>
-                                <td className="py-2 px-2.5 text-right font-medium">{fmt(d.ngansach_duan)}</td>
-                                <td className="py-2 px-2.5 text-right">{fmt(d.tile_thang)}%</td>
-                                <td className="py-2 px-2.5 text-right font-bold text-[#0094D9]">{fmt(calcDealForecast(d))}</td>
+                                <td className="py-2.5 px-3 text-right font-medium">{fmt(d.ngansach_duan)}</td>
+                                <td className="py-2.5 px-3 text-right">{fmt(d.tile_thang)}%</td>
+                                <td className="py-2.5 px-3 text-right font-bold text-[#0094D9]">{fmt(calcDealForecast(d))}</td>
                               </tr>
                             ))}
                           </tbody>
@@ -988,8 +992,9 @@
                   </div>
                 </div>
 
-                <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
-                  <button onClick={() => setDetailGroup(null)} className="px-4 py-2 rounded-lg text-xs font-semibold bg-[#003B7A] text-white hover:bg-[#002855]">Đóng</button>
+                {/* Footer cố định phía dưới */}
+                <div className="px-6 py-3 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
+                  <button onClick={() => setDetailGroup(null)} className="px-5 py-2 rounded-lg text-xs font-semibold bg-[#003B7A] text-white hover:bg-[#002855]">Đóng</button>
                 </div>
               </div>
             </div>
