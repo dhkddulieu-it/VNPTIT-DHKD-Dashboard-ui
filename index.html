@@ -490,16 +490,32 @@
         });
       }, [summaryRows, quickTab, search]);
 
-      // TẦNG 2 - Biểu đồ 1: Cấu trúc Khả năng Về đích
-      const chartBridgeData = useMemo(() => ({
-        labels: ['KH 12 tháng', 'TH lũy kế', 'Dự báo OPEN', 'Tổng Dự kiến', 'Net Gap'],
-        datasets: [{
-          label: 'Triệu VNĐ',
-          data: [kpis.kh, kpis.th, kpis.openForecast, kpis.totalProjected, kpis.netGap],
-          backgroundColor: ['#003B7A', '#00B050', '#0094D9', '#0EA5E9', '#D83A3A'],
-          borderRadius: 6
-        }]
-      }), [kpis]);
+      // TẦNG 2 - Biểu đồ 1: Xu hướng 12 tháng (Thực hiện vs Kế hoạch)
+      const chartTrend12MData = useMemo(() => {
+        const khArr = Array(12).fill(0);
+        const thArr = Array(12).fill(0); // Mặc định = 0 cho các tháng chưa có thực hiện (T11, T12...)
+
+        baseSxkd.forEach(r => {
+          const yr = parseYear(r.thang);
+          const ord = parseMonthOrder(r.thang);
+          const m = parseInt(String(r.thang || '').split('/')[0], 10);
+
+          if (m >= 1 && m <= 12 && (!selectedYear || yr === selectedYear)) {
+            khArr[m - 1] += Number(r.dt_kh_thang || 0); // Luôn cộng đủ 12 tháng KH
+            if (!selectedOrder || (ord > 0 && ord <= selectedOrder)) {
+              thArr[m - 1] += Number(r.dt_th_thang || 0); // Chỉ cộng TH đến tháng lọc, sau đó giữ = 0
+            }
+          }
+        });
+
+        return {
+          labels: Array.from({ length: 12 }, (_, i) => `T${i + 1}`),
+          datasets: [
+            { label: 'Kế hoạch tháng', data: khArr, backgroundColor: '#CBD5E1', borderRadius: 4 },
+            { label: 'Thực hiện tháng', data: thArr, backgroundColor: '#0094D9', borderRadius: 4 }
+          ]
+        };
+      }, [baseSxkd, selectedOrder, selectedYear]);
 
       // TẦNG 2 - Biểu đồ 2: 34 TTP sắp xếp theo dt_thuchien giảm dần
       const chart34TtpData = useMemo(() => {
@@ -693,15 +709,15 @@
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                 <div className="lg:col-span-5">
                   <ChartBox
-                    id="chartBridge"
-                    title="Cấu trúc Khả năng Về đích Kế hoạch (trVND)"
-                    subtitle="KH 12 tháng vs TH lũy kế + Dự báo OPEN"
+                    id="chartTrend12M"
+                    title={`Xu hướng Doanh thu 12 tháng ${selectedYear ? `(${selectedYear})` : ''} (trVND)`}
+                    subtitle={`Kế hoạch vs Thực hiện đến ${fThang || 'kỳ mới nhất'} `}
                     type="bar"
                     heightClass="h-72"
-                    data={chartBridgeData}
+                    data={chartTrend12MData}
                     options={{
                       responsive: true, maintainAspectRatio: false,
-                      plugins: { legend: { display: false } },
+                      plugins: { legend: { position: 'top' } },
                       scales: { y: { beginAtZero: true } }
                     }}
                   />
