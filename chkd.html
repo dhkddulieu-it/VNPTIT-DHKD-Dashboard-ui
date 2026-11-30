@@ -109,18 +109,18 @@
       if (String(d.trang_thai || '').toUpperCase() === 'OPEN' && Number(d.songay_trangthai || 0) > 15) return "Vàng";
       return "Xanh";
     }
-
-    // ================== TẦNG 2: DẢI MŨI TÊN TIẾN TRÌNH CHKD ==================
+    
+    // ================== TẦNG 2: DẢI MŨI TÊN TIẾN TRÌNH CHKD (8 BƯỚC / KHUNG MÀN HÌNH) ==================
     function PipelineRibbon({ deals, masterStages, selectedStage, onSelectStage }) {
-      const [isExpanded, setIsExpanded] = useState(false); // false: Ẩn thanh cuộn | true: Mở rộng cuộn ngang
+      const [isExpanded, setIsExpanded] = useState(false); // false: Khóa 8 bước vừa màn hình | true: Bật thanh cuộn ngang
       const STAGE_COLORS = ['#0052B4', '#008B8B', '#0094D9', '#EAB308', '#EA580C', '#00B050', '#003B7A'];
-
+    
       const stages = useMemo(() => {
         const activeDeals = (deals || []).filter(d =>
           String(d.trang_thai || '').toUpperCase() !== 'LOST' && !isLostStage(d.trangthai_pipeline)
         );
         const totalBudgetAll = activeDeals.reduce((s, d) => s + Number(d.ngansach_duan || 0), 0);
-
+    
         const map = new Map();
         (masterStages || []).forEach(stName => {
           const clean = String(stName || '').trim();
@@ -128,7 +128,7 @@
             map.set(clean.toLowerCase(), { name: clean, count: 0, budget: 0, forecast: 0, stalled: 0 });
           }
         });
-
+    
         activeDeals.forEach(d => {
           const rawName = String(d.trangthai_pipeline || '').trim();
           if (!rawName || isLostStage(rawName)) return;
@@ -142,7 +142,7 @@
           item.forecast += Number(d.doanhthu_dubao || 0);
           if (isStalled(d)) item.stalled += 1;
         });
-
+    
         return Array.from(map.values())
           .sort((a, b) => getStageOrder(a.name) - getStageOrder(b.name) || a.name.localeCompare(b.name, 'vi'))
           .map((item, idx) => ({
@@ -151,7 +151,9 @@
             pct: totalBudgetAll > 0 ? (item.budget / totalBudgetAll) * 100 : 0
           }));
       }, [deals, masterStages]);
-
+    
+      const hiddenCount = Math.max(0, stages.length - 8);
+    
       return (
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -163,7 +165,7 @@
                 Hiển thị đầy đủ danh mục tiến trình chuẩn (Master_Data) • Bấm vào từng mũi tên để lọc bảng chi tiết
               </p>
             </div>
-
+    
             <div className="flex items-center gap-2">
               {selectedStage !== 'ALL' && (
                 <button
@@ -179,59 +181,65 @@
                   className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[#003B7A] text-xs font-bold flex items-center gap-1.5 transition"
                 >
                   <i className={`fa-solid ${isExpanded ? 'fa-compress' : 'fa-expand'}`}></i>
-                  {isExpanded ? 'Thu gọn' : `Mở rộng (${stages.length} bước)`}
+                  {isExpanded
+                    ? 'Thu gọn (8 bước)'
+                    : hiddenCount > 0 ? `Mở rộng (+${hiddenCount} bước)` : 'Mở rộng'}
                 </button>
               )}
             </div>
           </div>
-
+    
           {stages.length === 0 ? (
             <div className="py-6 text-center text-xs text-slate-400">
               Chưa có danh mục <code>pipeline_stage_chkd</code> trong sheet <code>Master_Data</code>.
             </div>
           ) : (
+            /* Thu gọn: ẩn thanh cuộn, hiển thị đủ 8 bước | Mở rộng: bật thanh cuộn ngang xem các bước còn lại */
             <div className={isExpanded ? 'w-full overflow-x-auto pb-2' : 'w-full overflow-x-hidden'}>
-              <div className="grid grid-flow-col auto-cols-[minmax(165px,1fr)] w-full gap-1.5">
+              {/* gap-1 (4px) * 7 khoảng hở = 28px -> mỗi cột = (100% - 28px) / 8 */}
+              <div className="grid grid-flow-col auto-cols-[minmax(130px,1fr)] lg:auto-cols-[calc((100%-28px)/8)] w-full gap-1">
                 {stages.map((st, idx) => {
                   const isActive = String(selectedStage || '').toLowerCase() === st.name.toLowerCase();
                   const isDimmed = selectedStage !== 'ALL' && !isActive;
                   const isEmpty = st.count === 0;
                   const clipPath = idx === 0
-                    ? 'polygon(0% 0%, calc(100% - 12px) 0%, 100% 50%, calc(100% - 12px) 100%, 0% 100%)'
-                    : 'polygon(0% 0%, calc(100% - 12px) 0%, 100% 50%, calc(100% - 12px) 100%, 0% 100%, 12px 50%)';
-
+                    ? 'polygon(0% 0%, calc(100% - 9px) 0%, 100% 50%, calc(100% - 9px) 100%, 0% 100%)'
+                    : 'polygon(0% 0%, calc(100% - 9px) 0%, 100% 50%, calc(100% - 9px) 100%, 0% 100%, 9px 50%)';
+    
                   return (
                     <div
                       key={st.name}
                       onClick={() => onSelectStage(isActive ? 'ALL' : st.name)}
-                      className={`cursor-pointer rounded-xl border transition-all flex flex-col overflow-hidden ${
+                      className={`cursor-pointer rounded-xl border transition-all flex flex-col overflow-hidden min-w-0 ${
                         isActive ? 'ring-2 ring-[#003B7A] border-[#003B7A] shadow-md' : 'border-slate-200 hover:border-slate-300'
                       } ${isDimmed ? 'opacity-45' : 'opacity-100'}`}
                     >
+                      {/* Font nhỏ 9.5px + line-clamp-2 để tên bước hiển thị trọn vẹn trong ô 1/8 màn hình */}
                       <div
                         style={{ backgroundColor: st.color, clipPath }}
-                        className="h-9 px-4 flex items-center justify-center text-white font-extrabold text-[11px] uppercase tracking-wide text-center leading-tight"
+                        className={`h-9 ${idx === 0 ? 'px-2.5' : 'pl-3 pr-2.5'} flex items-center justify-center text-white font-extrabold text-[9.5px] uppercase tracking-tight text-center leading-[1.15]`}
                         title={st.name}
                       >
-                        <span className="truncate">{st.name}</span>
+                        <span className="line-clamp-2">{st.name}</span>
                       </div>
-
-                      <div className={`p-3 text-center flex-1 flex flex-col justify-center space-y-1 ${isEmpty ? 'bg-slate-50/30' : 'bg-slate-50/70'}`}>
-                        <div className="text-xs text-slate-600">
-                          <b className={`font-extrabold ${isEmpty ? 'text-slate-400' : 'text-slate-900'}`}>{fmt(st.count)}</b> Cơ hội
+    
+                      {/* Thân thẻ số liệu co gọn đồng bộ */}
+                      <div className={`p-2 text-center flex-1 flex flex-col justify-center space-y-0.5 ${isEmpty ? 'bg-slate-50/30' : 'bg-slate-50/70'}`}>
+                        <div className="text-[11px] text-slate-600 truncate">
+                          <b className={`text-xs font-extrabold ${isEmpty ? 'text-slate-400' : 'text-slate-900'}`}>{fmt(st.count)}</b> Cơ hội
                         </div>
-                        <div className={`text-base font-extrabold ${isEmpty ? 'text-slate-400' : 'text-[#003B7A]'}`}>
+                        <div className={`text-sm font-extrabold truncate ${isEmpty ? 'text-slate-400' : 'text-[#003B7A]'}`}>
                           {fmt(st.budget)} tr
                         </div>
-                        <div className={`text-xs font-bold ${isEmpty ? 'text-slate-400' : 'text-slate-700'}`}>
+                        <div className={`text-[11px] font-bold ${isEmpty ? 'text-slate-400' : 'text-slate-700'}`}>
                           {fmt(st.pct, 2)}%
                         </div>
-                        <div className="pt-1 border-t border-slate-100 flex items-center justify-center gap-1.5 text-[10px]">
-                          <span className={`font-bold ${isEmpty ? 'text-slate-400' : 'text-[#0094D9]'}`}>
+                        <div className="pt-1 border-t border-slate-100 flex flex-wrap items-center justify-center gap-1 text-[9.5px]">
+                          <span className={`font-bold truncate ${isEmpty ? 'text-slate-400' : 'text-[#0094D9]'}`}>
                             DB: {fmt(st.forecast)} tr
                           </span>
                           {st.stalled > 0 && (
-                            <span className="px-1.5 py-0.2 rounded bg-red-100 text-[#D83A3A] font-bold" title="Số deal ngâm >30 ngày">
+                            <span className="px-1 py-0.2 rounded bg-red-100 text-[#D83A3A] font-bold shrink-0" title="Số deal ngâm >30 ngày">
                               {st.stalled} ngâm
                             </span>
                           )}
@@ -247,6 +255,7 @@
       );
     }
 
+    
     // ================== COMPONENT BIỂU ĐỒ CHART.JS ==================
     function ChartBox({ id, title, subtitle, badge, type, data, options }) {
       const canvasRef = useRef(null);
