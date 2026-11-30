@@ -32,16 +32,19 @@
     const STORAGE_KEY_USER = "vnpt_dhkd_user_v1";
 
     function VnptLogo({ size = "sm" }) {
-      const boxCls = size === "lg" ? "w-10 h-10 p-1.5" : "w-8 h-8 p-1";
+      const imgCls = size === "lg" ? "h-12 w-auto" : "h-10 w-auto";
       return (
-        <div className={`${boxCls} rounded-lg bg-white flex items-center justify-center shrink-0 shadow-xs overflow-hidden text-[#003B7A] font-extrabold text-xs`}>
-          <img
-            src="./logo-vnpt.png"
-            alt="VNPT"
-            className="w-full h-full object-contain"
-            onError={(e) => { e.target.style.display = 'none'; e.target.parentNode.innerText = 'VN'; }}
-          />
-        </div>
+        <img
+          src="./logo-vnpt.png"
+          alt="VNPT"
+          className={`${imgCls} object-contain shrink-0 brightness-0 invert`}
+          onError={(e) => {
+            e.target.replaceWith(Object.assign(document.createElement('span'), {
+              className: 'text-white font-extrabold text-base tracking-tight shrink-0',
+              innerText: 'VN'
+            }));
+          }}
+        />
       );
     }
 
@@ -227,39 +230,25 @@
 
       return (
         <div className="min-h-screen flex bg-[#F4F7FB]">
-          {/* =============== SIDEBAR CHUẨN DÙNG CHUNG =============== */}
+          {/* =============== SIDEBAR CHUẨN DÙNG CHUNG (CAO BẰNG HEADER lg:h-28) =============== */}
           <aside className={`${sidebarOpen ? 'w-52' : 'w-14'} bg-[#003B7A] text-white flex flex-col transition-all duration-200 shrink-0 shadow-xl z-20`}>
-            <div className="h-16 px-3 flex items-center justify-between border-b border-white/10">
-              {sidebarOpen && (
-                <div className="flex items-center gap-2 overflow-hidden">
+            <div className="h-16 lg:h-28 px-3 flex items-center justify-between border-b border-white/10 shrink-0">
+              {sidebarOpen ? (
+                <div className="flex items-center gap-2.5 overflow-hidden">
                   <VnptLogo size="sm" />
                   <div className="leading-tight truncate">
                     <div className="text-xs font-extrabold tracking-wide">VNPT-IT • KDGP</div>
                     <div className="text-[10px] text-sky-200">Executive War-Room</div>
                   </div>
                 </div>
-              )}
-              <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-1.5 rounded-lg hover:bg-white/10 text-sky-200">
-                <i className={`fa-solid ${sidebarOpen ? 'fa-bars-staggered' : 'fa-bars'}`}></i>
+              ) : null}
+              <button
+                onClick={() => setSidebarOpen(!sidebarOpen)}
+                className={`p-1.5 rounded-lg hover:bg-white/10 text-sky-200 ${!sidebarOpen ? 'mx-auto' : ''}`}
+                title={sidebarOpen ? 'Thu gọn menu' : 'Mở rộng menu'}
+              >
+                <i className="fa-solid fa-bars"></i>
               </button>
-            </div>
-
-            <div className="p-2.5 border-b border-white/10 bg-[#002D5E]">
-              {sidebarOpen ? (
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold truncate">{user.name}</div>
-                    <div className="text-[10px] text-sky-300 truncate">{user.role} • {user.scope}</div>
-                  </div>
-                  <button onClick={handleLogout} title="Đăng xuất" className="p-1.5 rounded-lg hover:bg-red-500/20 text-red-300 shrink-0">
-                    <i className="fa-solid fa-right-from-bracket"></i>
-                  </button>
-                </div>
-              ) : (
-                <button onClick={handleLogout} title={`Đăng xuất (${user.name})`} className="w-full p-1.5 rounded-lg hover:bg-red-500/20 text-red-300">
-                  <i className="fa-solid fa-right-from-bracket"></i>
-                </button>
-              )}
             </div>
 
             <nav className="flex-1 py-3 px-2 space-y-1">
@@ -277,31 +266,91 @@
 
           {/* =============== NỘI DUNG CHÍNH =============== */}
           <div className="flex-1 flex flex-col min-w-0">
-            <header className="bg-white border-b border-slate-200 px-6 py-3.5 sticky top-0 z-10 shadow-sm">
-              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-                <div>
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#0094D9]">Phần 8 • DMSPDV &amp; DMPLO</div>
-                  <h1 className="text-lg font-extrabold text-[#003B7A]">Danh mục Chuẩn SPDV &amp; Product Line (PLO)</h1>
+            {/* HEADER STICKY CAO lg:h-28 (112px) - HÀNG 1 GIỐNG INDEX.HTML, HÀNG 2 GIỮ NGUYÊN */}
+            <header className="bg-white border-b border-slate-200 px-6 py-2.5 lg:py-0 lg:h-28 flex flex-col justify-center sticky top-0 z-10 shadow-sm shrink-0">
+              {/* Hàng 1: Tiêu đề bên trái • User + Email + Đăng xuất nằm ngang bên phải */}
+              <div className="flex items-center justify-between gap-4 pb-2 min-w-0">
+                <div className="min-w-0 shrink-0">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#0094D9]">
+                    Phần 8 • DMSPDV &amp; DMPLO
+                  </div>
+                  <h1 className="text-lg font-extrabold text-[#003B7A] leading-tight">
+                    Danh mục Chuẩn SPDV &amp; Product Line (PLO)
+                  </h1>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <select value={fDvcq} onChange={e => setFDvcq(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-slate-50 font-semibold">
+                <div className="flex items-center justify-end gap-3 min-w-0 flex-1">
+                  <div className="text-right min-w-0">
+                    {/* Username nằm ngang hàng với Email đăng nhập */}
+                    <div className="flex items-center justify-end gap-1.5 min-w-0 text-xs">
+                      <span className="font-extrabold text-slate-800 truncate">
+                        Quyền đăng nhập: {user.name}
+                      </span>
+                      {user.email && (
+                        <span
+                          className="text-[11px] font-semibold text-[#0094D9] bg-sky-50 border border-sky-200/80 px-1.5 py-[1px] rounded truncate max-w-[190px] shrink-0"
+                          title={user.email}
+                        >
+                          {user.email}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Vai trò & Phạm vi địa bàn (tự rút gọn bằng ... khi quá dài) */}
+                    <div
+                      className="text-[11px] text-slate-500 truncate mt-0.5"
+                      title={`${user.role} • ${user.scope}`}
+                    >
+                      {user.role} • {user.scope}
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={handleLogout}
+                    className="px-3 py-1.5 rounded-lg border border-red-200 bg-red-50/70 hover:bg-red-100 text-[#D83A3A] text-xs font-bold flex items-center gap-1.5 transition shrink-0"
+                  >
+                    <i className="fa-solid fa-right-from-bracket"></i> Đăng xuất
+                  </button>
+                </div>
+              </div>
+
+              {/* Hàng 2: Đơn vị chủ quản, PLO, Nhóm SPDV • Nút Đồng bộ */}
+              <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 min-w-0">
+                <div className="flex items-center gap-2 overflow-x-auto min-w-0">
+                  <select
+                    value={fDvcq}
+                    onChange={e => setFDvcq(e.target.value)}
+                    className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-0 focus:border-slate-300 shrink-0"
+                  >
                     <option value="ALL">Đơn vị chủ quản: Tất cả</option>
                     {filterOpts.dvcq.map(v => <option key={v} value={v}>{v}</option>)}
                   </select>
-                  <select value={fPlo} onChange={e => setFPlo(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-slate-50 font-semibold">
+
+                  <select
+                    value={fPlo}
+                    onChange={e => setFPlo(e.target.value)}
+                    className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-0 focus:border-slate-300 shrink-0"
+                  >
                     <option value="ALL">PLO: Tất cả</option>
                     {filterOpts.plo.map(v => <option key={v} value={v}>{v}</option>)}
                   </select>
-                  <select value={fNhom} onChange={e => setFNhom(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-slate-50 font-semibold">
+
+                  <select
+                    value={fNhom}
+                    onChange={e => setFNhom(e.target.value)}
+                    className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-0 focus:border-slate-300 shrink-0"
+                  >
                     <option value="ALL">Nhóm SPDV: Tất cả</option>
                     {filterOpts.nhom.map(v => <option key={v} value={v}>{v}</option>)}
                   </select>
-                  <button onClick={() => fetchData(user.email)}
-                    className="px-3 py-1.5 bg-[#0094D9] hover:bg-[#007bb5] text-white rounded-lg text-xs font-bold flex items-center gap-1.5">
-                    <i className={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`}></i> Đồng bộ
-                  </button>
                 </div>
+
+                <button
+                  onClick={() => fetchData(user.email)}
+                  className="px-3.5 py-1.5 bg-[#0094D9] hover:bg-[#007bb5] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0"
+                >
+                  <i className={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`}></i> Đồng bộ
+                </button>
               </div>
             </header>
 
