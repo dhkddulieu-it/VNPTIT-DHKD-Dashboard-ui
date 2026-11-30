@@ -15,6 +15,14 @@
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root { --vnpt-navy: #003B7A; --vnpt-blue: #0094D9; --vnpt-green: #00B050; --vnpt-yellow: #FFC000; --vnpt-red: #D83A3A; }
+    /* Khóa khung nhìn 100% màn hình để Sidebar và Header đứng cố định */
+    html, body, #root {
+      height: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
     body, button, input, select, textarea {
       font-family: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       background: #F4F7FB;
@@ -37,18 +45,38 @@
     const GAS_API_URL = "https://script.google.com/macros/s/AKfycby6E6r6KhZ54J6by2s1PF8MqtOSJu74GcyqO4GsFnSwWd-GmDScZFrS5Brq0IwXlO1N/exec";
     const STORAGE_KEY_USER = "vnpt_dhkd_user_v1";
 
-    function VnptLogo({ size = "sm" }) {
-      const imgCls = size === "lg" ? "h-12 w-auto" : "h-10 w-auto";
+    // Logo VNPT nền trắng bo góc giống Hình 2
+    function VnptSidebarBrand({ collapsed }) {
+      if (collapsed) {
+        return (
+          <div className="w-10 h-10 rounded-lg bg-white flex items-center justify-center shadow-sm mx-auto">
+            <img
+              src="./logo-vnpt.png" alt="VNPT" className="h-6 w-auto object-contain"
+              onError={(e) => {
+                e.target.replaceWith(Object.assign(document.createElement('span'), {
+                  className: 'text-[#003B7A] font-extrabold text-xs', innerText: 'VNPT'
+                }));
+              }}
+            />
+          </div>
+        );
+      }
       return (
-        <img
-          src="./logo-vnpt.png" alt="VNPT"
-          className={`${imgCls} object-contain shrink-0 brightness-0 invert`}
-          onError={(e) => {
-            e.target.replaceWith(Object.assign(document.createElement('span'), {
-              className: 'text-white font-extrabold text-base tracking-tight shrink-0', innerText: 'VN'
-            }));
-          }}
-        />
+        <div className="flex flex-col items-center text-center">
+          <div className="bg-white rounded-lg px-5 py-2 shadow-sm inline-flex items-center justify-center">
+            <img
+              src="./logo-vnpt.png" alt="VNPT" className="h-7 w-auto object-contain"
+              onError={(e) => {
+                e.target.replaceWith(Object.assign(document.createElement('span'), {
+                  className: 'text-[#003B7A] font-black text-lg tracking-wider', innerText: 'VNPT'
+                }));
+              }}
+            />
+          </div>
+          <div className="mt-2 text-[10px] font-bold uppercase tracking-widest text-sky-200">
+            Hệ thống điều hành
+          </div>
+        </div>
       );
     }
 
@@ -80,7 +108,7 @@
       return p.length === 2 ? parseInt(p[1], 10) : 0;
     }
 
-    // Tính giá trị dự báo theo công thức ngansach_duan * tile_thang
+    // Dự báo = ngansach_duan * tile_thang
     function calcDealForecast(p) {
       const budget = Number(p.ngansach_duan || 0);
       const rate = Number(p.tile_thang || 0);
@@ -88,7 +116,7 @@
       return Number(p.doanhthu_dubao || 0);
     }
 
-    // Hàm dùng chung tính trọn bộ 6 KPIs (dùng cho Tầng 1, Tầng 3, Tầng 4, Tầng 5)
+    // Hàm tính trọn bộ 6 KPIs dùng chung
     function calcSixKpis(sxkdRows, pipeRows, selectedOrder, selectedYear) {
       let kh = 0; // Tổng kế hoạch 12 tháng = sum(dt_kh_thang)
       let th = 0; // Tổng thực hiện lũy kế đến tháng lọc = sum(dt_th_thang)
@@ -189,7 +217,7 @@
       );
     }
 
-    // ================== COMPONENT BẢNG 6 KPI DÙNG CHUNG (TẦNG 3 & TẦNG 4) ==================
+    // ================== COMPONENT BẢNG 6 KPI (TẦNG 3 - PLO) ==================
     function SixKpiTable({ title, subtitle, colLabel, rows, searchPlaceholder, onInspect }) {
       const [q, setQ] = useState("");
       const filtered = useMemo(() => {
@@ -344,7 +372,7 @@
       const [fLuong, setFLuong] = useState("ALL");
       const [fPlo, setFPlo] = useState("ALL");
 
-      // Chế độ bảng Tầng 5
+      // Chế độ bảng Tầng 4
       const [groupBy, setGroupBy] = useState("ma_tinh");
       const [quickTab, setQuickTab] = useState("ALL");
       const [search, setSearch] = useState("");
@@ -388,7 +416,7 @@
         if (user && user.email) fetchData(user.email);
       }, []);
 
-      // Danh sách kỳ & tự động tìm tháng mới nhất có dữ liệu thực hiện (dt_th_thang > 0)
+      // Tự động tìm tháng mới nhất có dữ liệu thực hiện (dt_th_thang > 0)
       const filterOpts = useMemo(() => {
         const thangs = [...new Set(sxkdData.map(r => r.thang).filter(Boolean))]
           .sort((a, b) => parseMonthOrder(b) - parseMonthOrder(a));
@@ -421,7 +449,7 @@
       const selectedOrder = parseMonthOrder(fThang);
       const selectedYear = parseYear(fThang);
 
-      // TẦNG LỌC NỀN SXKD: Lọc theo 4 chiều quản trị (CHƯA cắt tháng để tính đủ KH 12T)
+      // Tập nền SXKD: Lọc 4 chiều quản trị (giữ đủ 12 tháng để tính KH 12T)
       const baseSxkd = useMemo(() => {
         return sxkdData.filter(r => {
           if (fTinh !== "ALL" && r.ma_tinh !== fTinh) return false;
@@ -448,7 +476,7 @@
         [baseSxkd, filteredPipe, selectedOrder, selectedYear]
       );
 
-      // Hàm gom nhóm theo chiều bất kỳ ('ma_tinh' | 'plo_code' | 'nhomspdv_code')
+      // Hàm gom nhóm theo chiều bất kỳ
       const buildGroupRows = (fieldKey, sortByField = 'th') => {
         const sxMap = {}, piMap = {}, keys = new Set();
         baseSxkd.forEach(r => {
@@ -473,13 +501,13 @@
         return rows.sort((a, b) => b.netGap - a.netGap || b.kh - a.kh);
       };
 
-      // TẦNG 3: Danh sách 34 TTP (sắp xếp theo dt_thuchien giảm dần)
+      // Dữ liệu 34 TTP phục vụ Biểu đồ 2 (Tầng 2)
       const ttpRows = useMemo(() => buildGroupRows('ma_tinh', 'th'), [baseSxkd, filteredPipe, selectedOrder, selectedYear]);
 
-      // TẦNG 4: Danh sách các PLO (sắp xếp theo dt_thuchien giảm dần)
+      // TẦNG 3: Danh sách các PLO
       const ploRows = useMemo(() => buildGroupRows('plo_code', 'th'), [baseSxkd, filteredPipe, selectedOrder, selectedYear]);
 
-      // TẦNG 5: Bảng điều hành Địa bàn / Nhóm SPDV
+      // TẦNG 4: Bảng điều hành Địa bàn / Nhóm SPDV
       const summaryRows = useMemo(() => buildGroupRows(groupBy, 'netGap'), [baseSxkd, filteredPipe, groupBy, selectedOrder, selectedYear]);
 
       const visibleRows = useMemo(() => {
@@ -493,7 +521,7 @@
       // TẦNG 2 - Biểu đồ 1: Xu hướng 12 tháng (Thực hiện vs Kế hoạch)
       const chartTrend12MData = useMemo(() => {
         const khArr = Array(12).fill(0);
-        const thArr = Array(12).fill(0); // Mặc định = 0 cho các tháng chưa có thực hiện (T11, T12...)
+        const thArr = Array(12).fill(0); // Tháng chưa có thực hiện (T11, T12...) giữ = 0
 
         baseSxkd.forEach(r => {
           const yr = parseYear(r.thang);
@@ -501,9 +529,9 @@
           const m = parseInt(String(r.thang || '').split('/')[0], 10);
 
           if (m >= 1 && m <= 12 && (!selectedYear || yr === selectedYear)) {
-            khArr[m - 1] += Number(r.dt_kh_thang || 0); // Luôn cộng đủ 12 tháng KH
+            khArr[m - 1] += Number(r.dt_kh_thang || 0);
             if (!selectedOrder || (ord > 0 && ord <= selectedOrder)) {
-              thArr[m - 1] += Number(r.dt_th_thang || 0); // Chỉ cộng TH đến tháng lọc, sau đó giữ = 0
+              thArr[m - 1] += Number(r.dt_th_thang || 0);
             }
           }
         });
@@ -543,46 +571,56 @@
       if (!user) return <LoginModal onLogin={fetchData} loading={loading} errorMsg={authError} />;
 
       return (
-        <div className="min-h-screen flex bg-[#F4F7FB]">
-          {/* SIDEBAR */}
-          <aside className={`${sidebarOpen ? 'w-52' : 'w-14'} h-full bg-[#003B7A] text-white flex flex-col transition-all duration-200 shrink-0 shadow-xl z-20`}>
-            {/* Logo & Nút thu gọn */}
-            <div className="h-16 px-3 flex items-center justify-between border-b border-white/10 shrink-0">
-              {sidebarOpen && (
-                <div className="flex items-center gap-2 overflow-hidden">
-                  <VnptLogo size="sm" />
-                  <div className="leading-tight truncate">
-                    <div className="text-xs font-extrabold tracking-wide">VNPT-IT • KDGP</div>
-                    <div className="text-[10px] text-sky-200">Executive War-Room</div>
-                  </div>
-                </div>
-              )}
-              <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-1.5 rounded-lg hover:bg-white/10 text-sky-200">
-                <i className={`fa-solid ${sidebarOpen ? 'fa-bars-staggered' : 'fa-bars'}`}></i>
-              </button>
+        // KHUNG NGOÀI: Cố định 100vh x 100vw, không cuộn toàn trang
+        <div style={{ height: '100vh', width: '100vw', overflow: 'hidden' }} className="flex bg-[#F4F7FB]">
+
+          {/* =============== SIDEBAR CỐ ĐỊNH FULL CHIỀU DỌC (GIỐNG HÌNH 2) =============== */}
+          <aside
+            style={{ height: '100vh', background: 'linear-gradient(180deg, #003B7A 0%, #002F63 100%)' }}
+            className={`${sidebarOpen ? 'w-56' : 'w-16'} shrink-0 text-white flex flex-col justify-between transition-all duration-200 z-30 shadow-xl select-none`}
+          >
+            {/* Khối trên: Brand Logo VNPT nền trắng + Menu điều hướng */}
+            <div className="flex flex-col flex-1 min-h-0">
+              <div className="py-5 px-3 border-b border-white/10 shrink-0">
+                <VnptSidebarBrand collapsed={!sidebarOpen} />
+              </div>
+
+              <nav className="flex-1 py-4 px-2.5 space-y-1.5 overflow-y-auto">
+                {navItems.map(item => (
+                  <a
+                    key={item.id} href={item.href}
+                    title={item.label}
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-bold tracking-wide transition ${
+                      item.active
+                        ? 'bg-[#0094D9] text-white shadow-md'
+                        : 'text-white/85 hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    <i className={`fa-solid ${item.icon} w-4 text-center text-sm shrink-0`}></i>
+                    {sidebarOpen && <span className="truncate">{item.label}</span>}
+                  </a>
+                ))}
+              </nav>
             </div>
 
-            {/* Thanh điều hướng (cuộn độc lập nếu menu dài) */}
-            <nav className="flex-1 py-3 px-2 space-y-1 overflow-y-auto">
-              {navItems.map(item => (
-                <a
-                  key={item.id} href={item.href}
-                  className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-semibold transition ${
-                    item.active ? 'bg-[#0094D9] text-white shadow-md' : 'text-sky-100/80 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  <i className={`fa-solid ${item.icon} w-4 text-center`}></i>
-                  {sidebarOpen && <span className="truncate">{item.label}</span>}
-                </a>
-              ))}
-            </nav>
+            {/* Khối đáy: Nút thu gọn / mở rộng sidebar */}
+            <div className="p-2.5 border-t border-white/10 shrink-0">
+              <button
+                onClick={() => setSidebarOpen(!sidebarOpen)}
+                className="w-full py-2 px-3 rounded-lg hover:bg-white/10 text-sky-200 hover:text-white text-xs font-semibold flex items-center justify-center gap-2 transition"
+              >
+                <i className={`fa-solid ${sidebarOpen ? 'fa-angles-left' : 'fa-angles-right'}`}></i>
+                {sidebarOpen && <span>Thu gọn menu</span>}
+              </button>
+            </div>
           </aside>
 
-          {/* NỘI DUNG CHÍNH */}
+          {/* =============== KHUNG PHẢI: HEADER CỐ ĐỊNH + CONTENT CUỘN ĐỘC LẬP =============== */}
           <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-            {/* HEADER 2 DÒNG */}
-            <header className="bg-white border-b border-slate-200 px-6 py-3 shrink-0 shadow-sm z-10">
-              {/* DÒNG 1: Tiêu đề (trái) + Thông tin đăng nhập & Đăng xuất (phải) */}
+
+            {/* HEADER 2 DÒNG CỐ ĐỊNH */}
+            <header className="bg-white border-b border-slate-200 px-6 py-3 shrink-0 shadow-xs z-20">
+              {/* Dòng 1: Tiêu đề + Thông tin đăng nhập & Đăng xuất canh phải */}
               <div className="flex flex-wrap items-center justify-between gap-3 pb-2.5 border-b border-slate-100">
                 <div>
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-[#0094D9]">
@@ -593,7 +631,6 @@
                   </h1>
                 </div>
 
-                {/* Thông tin User & Nút Đăng xuất canh lề phải */}
                 <div className="flex items-center gap-3 ml-auto">
                   <div className="text-right leading-tight">
                     <div className="text-xs font-bold text-[#003B7A]">{user.name}</div>
@@ -610,7 +647,7 @@
                 </div>
               </div>
 
-              {/* DÒNG 2: Các dropdown điều hướng lọc + Nút Đồng bộ */}
+              {/* Dòng 2: Các dropdown điều hướng lọc + Nút Đồng bộ */}
               <div className="pt-2.5 flex flex-wrap items-center gap-2">
                 <select value={fThang} onChange={e => setFThang(e.target.value)} className="text-xs border border-[#0094D9] rounded-lg px-2.5 py-1.5 bg-sky-50 font-bold text-[#003B7A]">
                   {filterOpts.thang.map(v => (
@@ -641,12 +678,12 @@
                 </button>
               </div>
             </header>
-            
-            <div className="flex-1 overflow-y-auto flex flex-col">
+
+            {/* VÙNG CONTENT CUỘN ĐỘC LẬP */}
+            <div className="flex-1 overflow-y-auto overflow-x-hidden flex flex-col">
               <main className="flex-1 p-6 space-y-5 max-w-[1600px] w-full mx-auto">
                 {/* ================= TẦNG 1: 6 THẺ KPI TRỌNG TÂM ================= */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
-                  {/* KPI 1 */}
                   <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#003B7A]">
                     <div className="text-[11px] font-bold text-slate-500 uppercase">KPI 1 • Hiệu quả HT KH</div>
                     <div className="mt-1.5 flex items-baseline gap-1.5">
@@ -657,8 +694,7 @@
                       <div className="bg-[#0094D9] h-full" style={{ width: `${Math.min(100, kpis.htPct)}%` }}></div>
                     </div>
                   </div>
-  
-                  {/* KPI 2 */}
+
                   <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-indigo-600">
                     <div className="text-[11px] font-bold text-slate-500 uppercase">KPI 2 • Tổng Pipeline</div>
                     <div className="mt-1.5 flex items-baseline gap-1">
@@ -667,8 +703,7 @@
                     </div>
                     <div className="text-[11px] text-slate-500 mt-1">Tổng số lượng: <b>{kpis.totalPipeCount} deal</b></div>
                   </div>
-  
-                  {/* KPI 3 */}
+
                   <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#FFC000]">
                     <div className="text-[11px] font-bold text-slate-500 uppercase">KPI 3 • Deal Đang Mở</div>
                     <div className="mt-1.5 flex items-baseline gap-1">
@@ -677,8 +712,7 @@
                     </div>
                     <div className="text-[11px] text-slate-500 mt-1">Trạng thái OPEN: <b>{kpis.openCount} deal</b></div>
                   </div>
-  
-                  {/* KPI 4 */}
+
                   <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#00B050]">
                     <div className="text-[11px] font-bold text-slate-500 uppercase">KPI 4 • Deal Thành Công</div>
                     <div className="mt-1.5 flex items-baseline gap-1">
@@ -687,8 +721,7 @@
                     </div>
                     <div className="text-[11px] text-slate-500 mt-1">Trạng thái CLOSED: <b>{kpis.closedCount} deal</b></div>
                   </div>
-  
-                  {/* KPI 5 */}
+
                   <div className={`kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 ${
                     kpis.projPct >= 100 ? 'border-l-[#00B050]' : kpis.projPct >= 85 ? 'border-l-[#0094D9]' : 'border-l-[#D83A3A]'
                   }`}>
@@ -701,8 +734,7 @@
                       Dự kiến HT: <b className={kpis.projPct >= 100 ? 'text-[#00B050]' : 'text-[#D83A3A]'}>{fmt(kpis.projPct, 1)}%</b>
                     </div>
                   </div>
-  
-                  {/* KPI 6 */}
+
                   <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#D83A3A]">
                     <div className="text-[11px] font-bold text-slate-500 uppercase">KPI 6 • Phủ Phễu & Net Gap</div>
                     <div className="mt-1.5 flex items-baseline gap-2">
@@ -713,14 +745,14 @@
                     <div className="text-[11px] text-[#D83A3A] font-semibold mt-1">Net Gap: {fmt(kpis.netGap)} tr</div>
                   </div>
                 </div>
-  
+
                 {/* ================= TẦNG 2: 2 BIỂU ĐỒ PHÂN TÍCH ================= */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                   <div className="lg:col-span-5">
                     <ChartBox
                       id="chartTrend12M"
                       title={`Xu hướng Doanh thu 12 tháng ${selectedYear ? `(${selectedYear})` : ''} (trVND)`}
-                      subtitle={`Kế hoạch vs Thực hiện đến ${fThang || 'kỳ mới nhất'} `}
+                      subtitle={`Kế hoạch đủ 12 tháng vs Thực hiện đến ${fThang || 'kỳ mới nhất'} (tháng chưa có TH = 0)`}
                       type="bar"
                       heightClass="h-72"
                       data={chartTrend12MData}
@@ -750,28 +782,18 @@
                     />
                   </div>
                 </div>
-  
-                {/* ================= TẦNG 3: DANH SÁCH 34 TTP VỚI ĐỦ 6 KPIs ================= */}
+
+                {/* ================= TẦNG 3: DANH SÁCH PLO VỚI ĐỦ 6 KPIs ================= */}
                 <SixKpiTable
-                  title="Tầng 3 • Danh sách 34 TTP theo đủ 6 KPIs điều hành"
-                  subtitle="Sắp xếp theo Doanh thu thực hiện giảm dần • Click vào dòng để xem Top Deal gánh Forecast"
-                  colLabel="Mã TTP"
-                  rows={ttpRows}
-                  searchPlaceholder="Tìm mã TTP (VD: QNH, THA, HCM...)"
-                  onInspect={setDetailGroup}
-                />
-  
-                {/* ================= TẦNG 4: DANH SÁCH PLO VỚI ĐỦ 6 KPIs ================= */}
-                <SixKpiTable
-                  title="Tầng 4 • Danh sách PLO theo đủ 6 KPIs điều hành"
+                  title="Danh sách PLO theo đủ 6 KPIs điều hành"
                   subtitle="Tổng hợp theo plo_code • Click vào dòng để xem Top Deal gánh Forecast"
                   colLabel="Mã PLO"
                   rows={ploRows}
                   searchPlaceholder="Tìm mã PLO..."
                   onInspect={setDetailGroup}
                 />
-  
-                {/* ================= TẦNG 5: BẢNG ĐIỀU HÀNH ĐỊA BÀN / NHÓM SPDV & TOP DEAL ================= */}
+
+                {/* ================= TẦNG 4: BẢNG ĐIỀU HÀNH ĐỊA BÀN / NHÓM SPDV & TOP DEAL ================= */}
                 <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                   <div className="p-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2">
@@ -793,7 +815,7 @@
                           Theo Nhóm SPDV
                         </button>
                       </div>
-  
+
                       <div className="flex flex-wrap gap-1">
                         {[
                           { id: 'ALL', label: `Tất cả (${summaryRows.length})` },
@@ -812,7 +834,7 @@
                         ))}
                       </div>
                     </div>
-  
+
                     <div className="relative w-full lg:w-64">
                       <i className="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
                       <input
@@ -822,7 +844,7 @@
                       />
                     </div>
                   </div>
-  
+
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
@@ -831,7 +853,9 @@
                           <th className="py-3 px-3 font-bold text-right">KH 12T</th>
                           <th className="py-3 px-3 font-bold text-right">TH Lũy kế (% HT)</th>
                           <th className="py-3 px-3 font-bold text-right">Gap cần bù</th>
-                          <th className="py-3 px-3 font-bold text-right">Dự báo OPEN (Deal)</th>
+                          <th className="py-3 px-3 font-bold text-right">Deal Mở (OPEN)</th>
+                          <th className="py-3 px-3 font-bold text-right">Deal Đóng (CLOSED)</th>
+                          <th className="py-3 px-3 font-bold text-right">Dự báo OPEN</th>
                           <th className="py-3 px-3 font-bold text-right">Dự kiến HT (%)</th>
                           <th className="py-3 px-3 font-bold text-right">Net Gap / Phủ phễu</th>
                           <th className="py-3 px-3 font-bold">Kịch bản Chỉ đạo</th>
@@ -840,7 +864,7 @@
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {visibleRows.length === 0 ? (
-                          <tr><td colSpan="9" className="py-8 text-center text-slate-400">Không có dữ liệu phù hợp bộ lọc.</td></tr>
+                          <tr><td colSpan="11" className="py-8 text-center text-slate-400">Không có dữ liệu phù hợp bộ lọc.</td></tr>
                         ) : visibleRows.map(r => (
                           <tr key={r.key} className="hover:bg-sky-50/40 transition">
                             <td className="py-3 px-3 font-extrabold text-[#003B7A]">{r.key}</td>
@@ -851,8 +875,15 @@
                             </td>
                             <td className="py-3 px-3 text-right font-bold text-[#D83A3A]">{fmt(r.gap)}</td>
                             <td className="py-3 px-3 text-right">
+                              <div className="font-bold text-amber-600">{fmt(r.openBudget)}</div>
+                              <div className="text-[10px] text-slate-500">{r.openCount} deal</div>
+                            </td>
+                            <td className="py-3 px-3 text-right">
+                              <div className="font-bold text-[#00B050]">{fmt(r.closedBudget)}</div>
+                              <div className="text-[10px] text-slate-500">{r.closedCount} deal</div>
+                            </td>
+                            <td className="py-3 px-3 text-right">
                               <div className="font-bold text-[#0094D9]">{fmt(r.openForecast)}</div>
-                              <div className="text-[10px] text-slate-500">{r.openCount} deal ({fmt(r.openBudget)} tr)</div>
                             </td>
                             <td className="py-3 px-3 text-right">
                               <span className={`px-2 py-0.5 rounded-full font-bold text-[11px] ${
@@ -890,15 +921,15 @@
                   </div>
                 </div>
               </main>
+
+              <footer className="bg-white border-t border-slate-200 px-6 py-3 text-[11px] text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-2 shrink-0">
+                <div>© 2026 <b>VNPT-IT | Ban KDGP - TTĐHKD</b> • Hệ thống Điều hành SXKD & Quản trị Dữ liệu (Fullstack Sheets → GitHub)</div>
+                <div>Đồng bộ dữ liệu: <b className="text-[#003B7A]">{updatedAt}</b></div>
+              </footer>
             </div>
-              
-            <footer className="bg-white border-t border-slate-200 px-6 py-3 text-[11px] text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-2">
-              <div>© 2026 <b>VNPT-IT | Ban KDGP - TTĐHKD</b> • Hệ thống Điều hành SXKD & Quản trị Dữ liệu (Fullstack Sheets → GitHub)</div>
-              <div>Đồng bộ dữ liệu: <b className="text-[#003B7A]">{updatedAt}</b></div>
-            </footer>
           </div>
 
-          {/* MODAL SOI TOP DEAL GÁNH FORECAST */}
+          {/* =============== MODAL SOI TOP DEAL GÁNH FORECAST =============== */}
           {detailGroup && (
             <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
               <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden">
