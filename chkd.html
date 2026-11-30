@@ -30,12 +30,12 @@
     const { useState, useEffect, useMemo, useRef } = React;
     Chart.defaults.font.family = "'Nunito', sans-serif";
 
-    // ================== CẤU HÌNH KẾT NỐI ==================
+    // ================== CẤU HÌNH KẾT NỐI GAS API ==================
     const GAS_API_URL = "https://script.google.com/macros/s/AKfycby6E6r6KhZ54J6by2s1PF8MqtOSJu74GcyqO4GsFnSwWd-GmDScZFrS5Brq0IwXlO1N/exec";
     const STORAGE_KEY_USER = "vnpt_dhkd_user_v1";
+    const PAGE_SIZE = 50;
 
     function VnptLogo({ size = "sm" }) {
-      // Tăng kích thước trực tiếp cho thẻ img (bỏ padding/khung bọc)
       const imgCls = size === "lg" ? "h-12 w-auto" : "h-10 w-auto";
       return (
         <img
@@ -43,10 +43,9 @@
           alt="VNPT"
           className={`${imgCls} object-contain shrink-0 brightness-0 invert`}
           onError={(e) => {
-            // Fallback hiển thị chữ VN màu trắng nếu lỗi ảnh
             e.target.replaceWith(Object.assign(document.createElement('span'), {
               className: 'text-white font-extrabold text-base tracking-tight shrink-0',
-              innerText: 'VN'
+              innerText: 'VNPT'
             }));
           }}
         />
@@ -56,6 +55,7 @@
     // ================== HELPER ĐỊNH DẠNG & CẢNH BÁO ==================
     const fmt = (n, dec = 0) => Number(n || 0).toLocaleString('vi-VN', { minimumFractionDigits: dec, maximumFractionDigits: dec });
 
+    // Kiểm tra deal OPEN đã quá ngày dự kiến chốt
     function isSlipped(d) {
       if (String(d.trang_thai || '').toUpperCase() !== 'OPEN') return false;
       if (!d.ngay_dukienchot) return false;
@@ -63,10 +63,12 @@
       return !isNaN(dt.getTime()) && dt < new Date();
     }
 
+    // Kiểm tra deal OPEN ngâm tại 1 bước > 30 ngày
     function isStalled(d) {
       return String(d.trang_thai || '').toUpperCase() === 'OPEN' && Number(d.songay_trangthai || 0) > 30;
     }
 
+    // Xác định mức cảnh báo màu (Đỏ / Vàng / Xanh)
     function getAlertLevel(d) {
       if (d.mucdo_canhbao) return d.mucdo_canhbao;
       if (isSlipped(d) || isStalled(d) || (d.dexuat_chidao && !d.chidao_lanhdao)) return "Đỏ";
@@ -75,7 +77,7 @@
     }
 
     // ================== COMPONENT BIỂU ĐỒ CHART.JS ==================
-    function ChartBox({ id, title, subtitle, type, data, options }) {
+    function ChartBox({ id, title, subtitle, badge, type, data, options }) {
       const canvasRef = useRef(null);
       const chartRef = useRef(null);
 
@@ -88,9 +90,16 @@
 
       return (
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex flex-col">
-          <div className="mb-3">
-            <h3 className="text-sm font-bold text-[#003B7A] uppercase tracking-wide">{title}</h3>
-            {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+          <div className="flex items-start justify-between gap-2 mb-3">
+            <div>
+              <h3 className="text-sm font-bold text-[#003B7A] uppercase tracking-wide">{title}</h3>
+              {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+            </div>
+            {badge && (
+              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold shrink-0">
+                {badge}
+              </span>
+            )}
           </div>
           <div className="relative h-64 w-full">
             <canvas ref={canvasRef} id={id}></canvas>
@@ -161,14 +170,23 @@
       const [loading, setLoading] = useState(false);
       const [authError, setAuthError] = useState("");
 
-      const [activeView, setActiveView] = useState("deals"); // 'deals' | 'history'
+      // Bộ lọc điều hành đa chiều (Đồng bộ chuẩn index.html)
       const [fTinh, setFTinh] = useState("ALL");
       const [fNhom, setFNhom] = useState("ALL");
       const [fPlo, setFPlo] = useState("ALL");
       const [fTrangThai, setFTrangThai] = useState("ALL");
+      const [fStage, setFStage] = useState("ALL");
+      const [fAlert, setFAlert] = useState("ALL");
+
+      // Điều hướng bảng & phân trang
+      const [summaryTab, setSummaryTab] = useState("TTP"); // 'TTP' | 'PLO'
+      const [summaryExpanded, setSummaryExpanded] = useState(true);
+      const [activeView, setActiveView] = useState("deals"); // 'deals' | 'history'
       const [quickTab, setQuickTab] = useState("ALL");
       const [search, setSearch] = useState("");
+      const [page, setPage] = useState(1);
 
+      // Modal chi tiết & chỉ đạo
       const [selectedDeal, setSelectedDeal] = useState(null);
       const [chiDaoInput, setChiDaoInput] = useState("");
       const [savingChiDao, setSavingChiDao] = useState(false);
@@ -201,6 +219,9 @@
         if (user && user.email) fetchData(user.email);
       }, []);
 
+      // Reset về trang 1 mỗi khi đổi bộ lọc
+      useEffect(() => { setPage(1); }, [fTinh, fNhom, fPlo, fTrangThai, fStage, fAlert, quickTab, search, activeView]);
+
       const handleLogout = () => {
         localStorage.removeItem(STORAGE_KEY_USER);
         setUser(null);
@@ -208,6 +229,20 @@
         setHistory([]);
       };
 
+      const resetAllFilters = () => {
+        setFTinh("ALL");
+        setFNhom("ALL");
+        setFPlo("ALL");
+        setFTrangThai("ALL");
+        setFStage("ALL");
+        setFAlert("ALL");
+        setQuickTab("ALL");
+        setSearch("");
+      };
+
+      const hasActiveFilter = fTinh !== "ALL" || fNhom !== "ALL" || fPlo !== "ALL" || fTrangThai !== "ALL" || fStage !== "ALL" || fAlert !== "ALL" || quickTab !== "ALL" || search.trim() !== "";
+
+      // Ghi chỉ đạo Lãnh đạo trực tiếp về Google Sheets (cột chidao_lanhdao)
       const handleSaveChiDao = async () => {
         if (!selectedDeal) return;
         setSavingChiDao(true);
@@ -232,21 +267,32 @@
         }
       };
 
+      // Danh sách giá trị duy nhất cho bộ lọc
       const filterOpts = useMemo(() => ({
         tinh: [...new Set(deals.map(d => d.ma_tinh).filter(Boolean))].sort(),
         nhom: [...new Set(deals.map(d => d.nhomspdv_code).filter(Boolean))].sort(),
         plo: [...new Set(deals.map(d => d.plo_code || '(Chưa gán)'))].sort(),
-        trangThai: [...new Set(deals.map(d => d.trang_thai).filter(Boolean))].sort()
+        trangThai: [...new Set(deals.map(d => d.trang_thai).filter(Boolean))].sort(),
+        stage: [...new Set(deals.map(d => d.trangthai_pipeline).filter(Boolean))].sort()
       }), [deals]);
 
-      const filteredDeals = useMemo(() => {
+      // Dữ liệu CHKD sau khi áp dụng bộ lọc chính (dùng cho KPI, Biểu đồ & Bảng tổng hợp)
+      const baseFilteredDeals = useMemo(() => {
         return deals.filter(d => {
           if (fTinh !== "ALL" && d.ma_tinh !== fTinh) return false;
           if (fNhom !== "ALL" && d.nhomspdv_code !== fNhom) return false;
           const ploVal = d.plo_code || '(Chưa gán)';
           if (fPlo !== "ALL" && ploVal !== fPlo) return false;
           if (fTrangThai !== "ALL" && d.trang_thai !== fTrangThai) return false;
+          if (fStage !== "ALL" && (d.trangthai_pipeline || '') !== fStage) return false;
+          if (fAlert !== "ALL" && getAlertLevel(d) !== fAlert) return false;
+          return true;
+        });
+      }, [deals, fTinh, fNhom, fPlo, fTrangThai, fStage, fAlert]);
 
+      // Dữ liệu CHKD sau khi áp dụng thêm QuickTab & Search (dùng cho Bảng chi tiết Tầng 4)
+      const filteredDeals = useMemo(() => {
+        return baseFilteredDeals.filter(d => {
           if (quickTab === "STALLED" && !isStalled(d)) return false;
           if (quickTab === "SLIPPED" && !isSlipped(d)) return false;
           if (quickTab === "CLOSING" && !(String(d.trang_thai).toUpperCase() === 'OPEN' && Number(d.tile_thang) >= 60)) return false;
@@ -259,14 +305,14 @@
           }
           return true;
         });
-      }, [deals, fTinh, fNhom, fPlo, fTrangThai, quickTab, search]);
+      }, [baseFilteredDeals, quickTab, search]);
 
+      // Lịch sử chuyển bước SLA đồng bộ theo bộ lọc
       const filteredHistory = useMemo(() => {
-        const dealIds = new Set(filteredDeals.map(d => d.ma_chkd));
+        const dealIds = new Set(baseFilteredDeals.map(d => d.ma_chkd));
+        const hasMainFilter = fTinh !== "ALL" || fNhom !== "ALL" || fPlo !== "ALL" || fTrangThai !== "ALL" || fStage !== "ALL" || fAlert !== "ALL";
         return history.filter(h => {
-          if (fTinh !== "ALL" || fNhom !== "ALL" || fPlo !== "ALL" || fTrangThai !== "ALL") {
-            if (!dealIds.has(h.ma_chkd)) return false;
-          }
+          if (hasMainFilter && !dealIds.has(h.ma_chkd)) return false;
           if (search.trim()) {
             const q = search.toLowerCase();
             const hay = `${h.log_id} ${h.ma_chkd} ${h.stage_pipeline} ${h.nguoi_cap_nhat} ${h.lydo_lost}`.toLowerCase();
@@ -274,37 +320,43 @@
           }
           return true;
         });
-      }, [history, filteredDeals, fTinh, fNhom, fPlo, fTrangThai, search]);
+      }, [history, baseFilteredDeals, fTinh, fNhom, fPlo, fTrangThai, fStage, fAlert, search]);
 
-      // Tính 5 KPIs trọng tâm
+      // ================== TẦNG 1: TÍNH 6 KPI CHIẾN LƯỢC ==================
       const kpis = useMemo(() => {
-        const openDeals = filteredDeals.filter(d => String(d.trang_thai || '').toUpperCase() === 'OPEN');
-        const closedDeals = filteredDeals.filter(d => String(d.trang_thai || '').toUpperCase() === 'CLOSED');
-        const lostDeals = filteredDeals.filter(d => String(d.trang_thai || '').toUpperCase() === 'LOST');
+        const openDeals = baseFilteredDeals.filter(d => String(d.trang_thai || '').toUpperCase() === 'OPEN');
+        const closedDeals = baseFilteredDeals.filter(d => String(d.trang_thai || '').toUpperCase() === 'CLOSED');
+        const lostDeals = baseFilteredDeals.filter(d => String(d.trang_thai || '').toUpperCase() === 'LOST');
 
+        const totalBudget = baseFilteredDeals.reduce((s, d) => s + Number(d.ngansach_duan || 0), 0);
         const openBudget = openDeals.reduce((s, d) => s + Number(d.ngansach_duan || 0), 0);
         const openForecast = openDeals.reduce((s, d) => s + Number(d.doanhthu_dubao || 0), 0);
+        const closedBudget = closedDeals.reduce((s, d) => s + Number(d.ngansach_duan || 0), 0);
+
         const decided = closedDeals.length + lostDeals.length;
         const winRate = decided > 0 ? Math.round((closedDeals.length / decided) * 100) : 0;
 
         const stalled = openDeals.filter(isStalled);
         const slipped = openDeals.filter(isSlipped);
         const slippedBudget = slipped.reduce((s, d) => s + Number(d.ngansach_duan || 0), 0);
-        const pendingDir = filteredDeals.filter(d => d.dexuat_chidao && !d.chidao_lanhdao).length;
-        const totalPrePoc = filteredDeals.reduce((s, d) => s + Number(d.cp_presale_thuchien || 0) + Number(d.cp_poc_thuchien || 0), 0);
+        const pendingDir = baseFilteredDeals.filter(d => d.dexuat_chidao && !d.chidao_lanhdao).length;
+        const totalPrePoc = baseFilteredDeals.reduce((s, d) => s + Number(d.cp_presale_thuchien || 0) + Number(d.cp_poc_thuchien || 0), 0);
 
         return {
+          totalCount: baseFilteredDeals.length, totalBudget,
           openCount: openDeals.length, openBudget, openForecast,
-          closedCount: closedDeals.length, lostCount: lostDeals.length, winRate,
+          closedCount: closedDeals.length, closedBudget,
+          lostCount: lostDeals.length, winRate,
           stalledCount: stalled.length, slippedCount: slipped.length, slippedBudget,
           pendingDir, totalPrePoc
         };
-      }, [filteredDeals]);
+      }, [baseFilteredDeals]);
 
-      // Biểu đồ 1: Phễu Pipeline OPEN theo giai đoạn (Giá trị trVND)
+      // ================== TẦNG 2: 4 BIỂU ĐỒ TRỰC QUAN ==================
+      // Biểu đồ 1: Phễu Pipeline OPEN theo giai đoạn
       const chartFunnelData = useMemo(() => {
         const map = {};
-        filteredDeals.filter(d => String(d.trang_thai || '').toUpperCase() === 'OPEN').forEach(d => {
+        baseFilteredDeals.filter(d => String(d.trang_thai || '').toUpperCase() === 'OPEN').forEach(d => {
           const st = d.trangthai_pipeline || 'Chưa phân bước';
           if (!map[st]) map[st] = { budget: 0, forecast: 0 };
           map[st].budget += Number(d.ngansach_duan || 0);
@@ -314,13 +366,13 @@
         return {
           labels,
           datasets: [
-            { label: 'Ngân sách dự kiến (tr)', data: labels.map(l => map[l].budget), backgroundColor: '#CBD5E1', borderRadius: 4 },
-            { label: 'Doanh thu dự báo (tr)', data: labels.map(l => map[l].forecast), backgroundColor: '#0094D9', borderRadius: 4 }
+            { label: 'Ngân sách mở (tr)', data: labels.map(l => Math.round(map[l].budget)), backgroundColor: '#CBD5E1', borderRadius: 4 },
+            { label: 'Doanh thu dự báo (tr)', data: labels.map(l => Math.round(map[l].forecast)), backgroundColor: '#0094D9', borderRadius: 4 }
           ]
         };
-      }, [filteredDeals]);
+      }, [baseFilteredDeals]);
 
-      // Biểu đồ 2: Điểm nghẽn SLA (Trung bình ngày thực tế vs SLA chuẩn từ 04_LICHSU_PIPELINE)
+      // Biểu đồ 2: Điểm nghẽn SLA (TB ngày thực tế vs SLA chuẩn)
       const chartSlaData = useMemo(() => {
         const map = {};
         filteredHistory.forEach(h => {
@@ -340,11 +392,83 @@
         };
       }, [filteredHistory]);
 
+      // Biểu đồ 3: Top 10 Địa bàn (TTP) theo Giá trị Phễu OPEN & Dự báo
+      const chartTopTtpData = useMemo(() => {
+        const map = {};
+        baseFilteredDeals.filter(d => String(d.trang_thai || '').toUpperCase() === 'OPEN').forEach(d => {
+          const k = d.ma_tinh || 'Khác';
+          if (!map[k]) map[k] = { budget: 0, forecast: 0 };
+          map[k].budget += Number(d.ngansach_duan || 0);
+          map[k].forecast += Number(d.doanhthu_dubao || 0);
+        });
+        const sorted = Object.entries(map).sort((a, b) => b[1].forecast - a[1].forecast).slice(0, 10);
+        return {
+          labels: sorted.map(([k]) => k),
+          datasets: [
+            { label: 'Ngân sách mở (tr)', data: sorted.map(([, v]) => Math.round(v.budget)), backgroundColor: '#94A3B8', borderRadius: 4 },
+            { label: 'Dự báo Weighted (tr)', data: sorted.map(([, v]) => Math.round(v.forecast)), backgroundColor: '#003B7A', borderRadius: 4 }
+          ]
+        };
+      }, [baseFilteredDeals]);
+
+      // Biểu đồ 4: Cơ cấu Pipeline OPEN theo PLO
+      const chartPloData = useMemo(() => {
+        const map = {};
+        baseFilteredDeals.filter(d => String(d.trang_thai || '').toUpperCase() === 'OPEN').forEach(d => {
+          const k = d.plo_code || '(Chưa gán)';
+          if (!map[k]) map[k] = { budget: 0, forecast: 0 };
+          map[k].budget += Number(d.ngansach_duan || 0);
+          map[k].forecast += Number(d.doanhthu_dubao || 0);
+        });
+        const sorted = Object.entries(map).sort((a, b) => b[1].forecast - a[1].forecast);
+        return {
+          labels: sorted.map(([k]) => k),
+          datasets: [
+            { label: 'Ngân sách mở (tr)', data: sorted.map(([, v]) => Math.round(v.budget)), backgroundColor: '#CBD5E1', borderRadius: 4 },
+            { label: 'Dự báo Weighted (tr)', data: sorted.map(([, v]) => Math.round(v.forecast)), backgroundColor: '#00B050', borderRadius: 4 }
+          ]
+        };
+      }, [baseFilteredDeals]);
+
+      // ================== TẦNG 3: BẢNG TỔNG HỢP THEO ĐỊA BÀN / PLO ==================
+      const summaryRows = useMemo(() => {
+        const map = {};
+        baseFilteredDeals.forEach(d => {
+          const key = summaryTab === "TTP" ? (d.ma_tinh || 'Khác') : (d.plo_code || '(Chưa gán)');
+          if (!map[key]) {
+            map[key] = { key, total: 0, open: 0, openBudget: 0, forecast: 0, closed: 0, closedBudget: 0, lost: 0, redAlert: 0 };
+          }
+          const st = String(d.trang_thai || '').toUpperCase();
+          map[key].total += 1;
+          if (st === 'OPEN') {
+            map[key].open += 1;
+            map[key].openBudget += Number(d.ngansach_duan || 0);
+            map[key].forecast += Number(d.doanhthu_dubao || 0);
+          } else if (st === 'CLOSED') {
+            map[key].closed += 1;
+            map[key].closedBudget += Number(d.ngansach_duan || 0);
+          } else if (st === 'LOST') {
+            map[key].lost += 1;
+          }
+          if (getAlertLevel(d) === 'Đỏ') map[key].redAlert += 1;
+        });
+        return Object.values(map).sort((a, b) => b.forecast - a.forecast);
+      }, [baseFilteredDeals, summaryTab]);
+
+      // Phân trang Tầng 4
+      const activeList = activeView === "deals" ? filteredDeals : filteredHistory;
+      const totalPages = Math.max(1, Math.ceil(activeList.length / PAGE_SIZE));
+      const pagedRows = useMemo(() => {
+        const start = (page - 1) * PAGE_SIZE;
+        return activeList.slice(start, start + PAGE_SIZE);
+      }, [activeList, page]);
+
       const selectedTimeline = useMemo(() => {
         if (!selectedDeal) return [];
         return history.filter(h => h.ma_chkd === selectedDeal.ma_chkd);
       }, [selectedDeal, history]);
 
+      // Menu Sidebar dùng chung toàn hệ thống
       const navItems = [
         { id: 'p1', label: 'Tổng quan SXKD', icon: 'fa-chart-line', href: 'index.html' },
         { id: 'p2', label: 'Khung pháp lý CĐS', icon: 'fa-landmark', href: 'phaply.html' },
@@ -360,9 +484,8 @@
 
       return (
         <div className="min-h-screen flex bg-[#F4F7FB]">
-          {/* =============== SIDEBAR CHUẨN DÙNG CHUNG (USER TRÊN NAV + FONT CHKD) =============== */}
+          {/* =============== SIDEBAR CHUẨN DÙNG CHUNG =============== */}
           <aside className={`${sidebarOpen ? 'w-52' : 'w-14'} bg-[#003B7A] text-white flex flex-col transition-all duration-200 shrink-0 shadow-xl z-20`}>
-            {/* 1. Logo & Nút thu gọn */}
             <div className="h-16 px-3 flex items-center justify-between border-b border-white/10">
               {sidebarOpen && (
                 <div className="flex items-center gap-2 overflow-hidden">
@@ -377,8 +500,7 @@
                 <i className={`fa-solid ${sidebarOpen ? 'fa-bars-staggered' : 'fa-bars'}`}></i>
               </button>
             </div>
-          
-            {/* 2. Thông tin User & Nút Đăng xuất (Chuyển lên trên thanh điều hướng) */}
+
             <div className="p-2.5 border-b border-white/10 bg-[#002D5E]">
               {sidebarOpen ? (
                 <div className="flex items-center justify-between gap-2">
@@ -396,8 +518,7 @@
                 </button>
               )}
             </div>
-          
-            {/* 3. Thanh điều hướng (Đồng bộ font text-xs giống chkd.html) */}
+
             <nav className="flex-1 py-3 px-2 space-y-1">
               {navItems.map(item => (
                 <a
@@ -416,11 +537,13 @@
 
           {/* =============== KHUNG NỘI DUNG CHÍNH =============== */}
           <div className="flex-1 flex flex-col min-w-0">
-            <header className="bg-white border-b border-slate-200 px-6 py-3.5 sticky top-0 z-10 shadow-sm">
-              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            {/* HEADER & THANH BỘ LỌC ĐIỀU HÀNH STICKY (ĐỒNG BỘ INDEX.HTML) */}
+            <header className="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+              {/* Hàng 1: Tiêu đề phân hệ & Trạng thái đồng bộ */}
+              <div className="px-6 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100">
                 <div>
                   <div className="text-[11px] font-bold uppercase tracking-wider text-[#0094D9]">
-                    Phần 3 • 03_PIPELINE_DUAN & 04_LICHSU_PIPELINE
+                    Phân hệ 3 • 03_PIPELINE_DUAN & 04_LICHSU_PIPELINE
                   </div>
                   <h1 className="text-lg font-extrabold text-[#003B7A]">
                     Cơ hội Kinh doanh (Pipeline) & Kiểm soát SLA
@@ -428,89 +551,158 @@
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <select value={fTinh} onChange={e => setFTinh(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-slate-50 font-semibold">
-                    <option value="ALL">Địa bàn: Tất cả</option>
-                    {filterOpts.tinh.map(v => <option key={v} value={v}>{v}</option>)}
-                  </select>
-                  <select value={fNhom} onChange={e => setFNhom(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-slate-50 font-semibold">
-                    <option value="ALL">Nhóm SPDV: Tất cả</option>
-                    {filterOpts.nhom.map(v => <option key={v} value={v}>{v}</option>)}
-                  </select>
-                  <select value={fPlo} onChange={e => setFPlo(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-slate-50 font-semibold">
-                    <option value="ALL">PLO: Tất cả</option>
-                    {filterOpts.plo.map(v => <option key={v} value={v}>{v}</option>)}
-                  </select>
-                  <select value={fTrangThai} onChange={e => setFTrangThai(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-slate-50 font-semibold">
-                    <option value="ALL">Trạng thái: Tất cả</option>
-                    {filterOpts.trangThai.map(v => <option key={v} value={v}>{v}</option>)}
-                  </select>
+                  <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-semibold">
+                    <i className="fa-solid fa-shield-halved text-[#003B7A]"></i>
+                    Phạm vi: <b className="text-[#003B7A]">{user.scope}</b>
+                  </span>
+                  {hasActiveFilter && (
+                    <button
+                      onClick={resetAllFilters}
+                      className="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-xs font-bold flex items-center gap-1 transition"
+                    >
+                      <i className="fa-solid fa-filter-circle-xmark"></i> Xóa lọc
+                    </button>
+                  )}
                   <button
                     onClick={() => fetchData(user.email)}
-                    className="px-3 py-1.5 bg-[#0094D9] hover:bg-[#007bb5] text-white rounded-lg text-xs font-bold flex items-center gap-1.5"
+                    className="px-3 py-1.5 bg-[#0094D9] hover:bg-[#007bb5] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs transition"
                   >
                     <i className={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`}></i> Đồng bộ
                   </button>
                 </div>
               </div>
+
+              {/* Hàng 2: Thanh bộ lọc đa chiều toàn trang */}
+              <div className="px-6 py-2.5 bg-slate-50/80 flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-bold text-slate-500 uppercase mr-1">
+                  <i className="fa-solid fa-sliders mr-1 text-[#0094D9]"></i>Bộ lọc:
+                </span>
+                <select value={fTinh} onChange={e => setFTinh(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold focus:ring-2 focus:ring-[#0094D9] focus:outline-none">
+                  <option value="ALL">Địa bàn (34 TTP): Tất cả</option>
+                  {filterOpts.tinh.map(v => <option key={v} value={v}>{v}</option>)}
+                </select>
+                <select value={fNhom} onChange={e => setFNhom(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold focus:ring-2 focus:ring-[#0094D9] focus:outline-none">
+                  <option value="ALL">Nhóm SPDV: Tất cả</option>
+                  {filterOpts.nhom.map(v => <option key={v} value={v}>{v}</option>)}
+                </select>
+                <select value={fPlo} onChange={e => setFPlo(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold focus:ring-2 focus:ring-[#0094D9] focus:outline-none">
+                  <option value="ALL">PLO: Tất cả</option>
+                  {filterOpts.plo.map(v => <option key={v} value={v}>{v}</option>)}
+                </select>
+                <select value={fTrangThai} onChange={e => setFTrangThai(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold focus:ring-2 focus:ring-[#0094D9] focus:outline-none">
+                  <option value="ALL">Trạng thái: Tất cả</option>
+                  {filterOpts.trangThai.map(v => <option key={v} value={v}>{v}</option>)}
+                </select>
+                <select value={fStage} onChange={e => setFStage(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold focus:ring-2 focus:ring-[#0094D9] focus:outline-none">
+                  <option value="ALL">Giai đoạn Pipeline: Tất cả</option>
+                  {filterOpts.stage.map(v => <option key={v} value={v}>{v}</option>)}
+                </select>
+                <select value={fAlert} onChange={e => setFAlert(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold focus:ring-2 focus:ring-[#0094D9] focus:outline-none">
+                  <option value="ALL">Cảnh báo: Tất cả</option>
+                  <option value="Đỏ">🔴 Mức Đỏ</option>
+                  <option value="Vàng">🟡 Mức Vàng</option>
+                  <option value="Xanh">🟢 Mức Xanh</option>
+                </select>
+              </div>
             </header>
 
             <main className="flex-1 p-6 space-y-5 max-w-[1600px] w-full mx-auto">
-              {/* TẦNG 1: 5 THẺ KPI TRỌNG TÂM */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
-                <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#0094D9]">
-                  <div className="text-xs font-bold text-slate-500 uppercase">Phễu OPEN / Dự báo (KPI 6)</div>
+              {/* =============== TẦNG 1: LƯỚI 6 THẺ KPI CHIẾN LƯỢC =============== */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+                {/* KPI 1: Tổng Quy mô Phễu */}
+                <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#003B7A]">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-slate-500 uppercase">Tổng Quy mô Phễu</span>
+                    <span className="w-7 h-7 rounded-lg bg-[#003B7A]/10 text-[#003B7A] flex items-center justify-center text-xs"><i className="fa-solid fa-layer-group"></i></span>
+                  </div>
                   <div className="mt-2 flex items-baseline gap-1.5">
-                    <span className="text-2xl font-extrabold text-[#003B7A]">{fmt(kpis.openForecast)}</span>
+                    <span className="text-xl font-extrabold text-[#003B7A]">{fmt(kpis.totalBudget)}</span>
+                    <span className="text-xs text-slate-500">tr ({kpis.totalCount} deal)</span>
+                  </div>
+                  <div className="mt-1 text-[11px] text-slate-500">
+                    Mở: <b>{kpis.openCount}</b> • Thắng: <b className="text-[#00B050]">{kpis.closedCount}</b> • Thua: <b className="text-[#D83A3A]">{kpis.lostCount}</b>
+                  </div>
+                </div>
+
+                {/* KPI 2: Phễu OPEN & Dự báo Weighted (KPI 6) */}
+                <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#0094D9]">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-slate-500 uppercase">Phễu OPEN / Dự báo</span>
+                    <span className="w-7 h-7 rounded-lg bg-[#0094D9]/10 text-[#0094D9] flex items-center justify-center text-xs"><i className="fa-solid fa-funnel-dollar"></i></span>
+                  </div>
+                  <div className="mt-2 flex items-baseline gap-1.5">
+                    <span className="text-xl font-extrabold text-[#0094D9]">{fmt(kpis.openForecast)}</span>
                     <span className="text-xs text-slate-500">tr ({kpis.openCount} deal)</span>
                   </div>
-                  <div className="mt-1 text-[11px] text-[#0094D9] font-semibold">Tổng ngân sách mở: {fmt(kpis.openBudget)} tr</div>
+                  <div className="mt-1 text-[11px] text-slate-600 font-semibold">Ngân sách mở: {fmt(kpis.openBudget)} tr</div>
                 </div>
 
+                {/* KPI 3: Đã Chốt Hợp đồng (CLOSED) */}
                 <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#00B050]">
-                  <div className="text-xs font-bold text-slate-500 uppercase">Win-rate Thực tế (KPI 5)</div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-slate-500 uppercase">Đã Chốt (CLOSED)</span>
+                    <span className="w-7 h-7 rounded-lg bg-[#00B050]/10 text-[#00B050] flex items-center justify-center text-xs"><i className="fa-solid fa-circle-check"></i></span>
+                  </div>
+                  <div className="mt-2 flex items-baseline gap-1.5">
+                    <span className="text-xl font-extrabold text-[#00B050]">{fmt(kpis.closedBudget)}</span>
+                    <span className="text-xs text-slate-500">tr ({kpis.closedCount} deal)</span>
+                  </div>
+                  <div className="mt-1 text-[11px] text-[#00B050] font-semibold">Sẵn sàng chuyển bước Hợp đồng</div>
+                </div>
+
+                {/* KPI 4: Tỷ lệ Thắng Deal (KPI 5) */}
+                <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-emerald-500">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-slate-500 uppercase">Win-rate Thực tế</span>
+                    <span className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-xs"><i className="fa-solid fa-trophy"></i></span>
+                  </div>
                   <div className="mt-2 flex items-baseline gap-2">
-                    <span className={`text-2xl font-extrabold ${kpis.winRate >= 60 ? 'text-[#00B050]' : kpis.winRate >= 40 ? 'text-amber-600' : 'text-[#D83A3A]'}`}>
+                    <span className={`text-xl font-extrabold ${kpis.winRate >= 60 ? 'text-[#00B050]' : kpis.winRate >= 40 ? 'text-amber-600' : 'text-[#D83A3A]'}`}>
                       {kpis.winRate}%
                     </span>
-                    <span className="text-xs text-slate-500">({kpis.closedCount} Win / {kpis.lostCount} Lost)</span>
+                    <span className="text-xs text-slate-500">({kpis.closedCount}W / {kpis.lostCount}L)</span>
                   </div>
-                  <div className="mt-1 text-[11px] text-slate-500">Mục tiêu điều hành: ≥ 60%</div>
+                  <div className="mt-1 text-[11px] text-slate-500">Ngưỡng điều hành: <b>≥ 60%</b></div>
                 </div>
 
+                {/* KPI 5: Rủi ro Ngâm >30d & Trễ hạn chốt */}
                 <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#D83A3A]">
-                  <div className="text-xs font-bold text-slate-500 uppercase">Deal Ngâm &gt;30 ngày</div>
-                  <div className="mt-2 flex items-baseline gap-2">
-                    <span className="text-2xl font-extrabold text-[#D83A3A]">{kpis.stalledCount}</span>
-                    <span className="text-xs text-slate-500">deal kẹt bước</span>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-slate-500 uppercase">Ngâm & Trễ Hạn Chốt</span>
+                    <span className="w-7 h-7 rounded-lg bg-red-50 text-[#D83A3A] flex items-center justify-center text-xs"><i className="fa-solid fa-triangle-exclamation"></i></span>
                   </div>
-                  <div className="mt-1 text-[11px] text-[#D83A3A] font-semibold">Cần soi Timeline gỡ nút thắt</div>
+                  <div className="mt-2 flex items-baseline gap-2">
+                    <span className="text-xl font-extrabold text-[#D83A3A]">{kpis.stalledCount}</span>
+                    <span className="text-xs text-slate-500">ngâm • <b className="text-amber-600">{kpis.slippedCount}</b> trễ</span>
+                  </div>
+                  <div className="mt-1 text-[11px] text-[#D83A3A] font-semibold">Giá trị trễ hạn: {fmt(kpis.slippedBudget)} tr</div>
                 </div>
 
-                <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#FFC000]">
-                  <div className="text-xs font-bold text-slate-500 uppercase">Trễ hạn chốt (Slipped)</div>
-                  <div className="mt-2 flex items-baseline gap-2">
-                    <span className="text-2xl font-extrabold text-amber-600">{kpis.slippedCount}</span>
-                    <span className="text-xs text-slate-500">({fmt(kpis.slippedBudget)} tr)</span>
+                {/* KPI 6: CP Pre-sale/POC & Chờ Chỉ đạo LĐ */}
+                <div
+                  onClick={() => { setActiveView("deals"); setQuickTab(quickTab === "ALERT" ? "ALL" : "ALERT"); }}
+                  title="Bấm để lọc nhanh các CHKD đang chờ Lãnh đạo chỉ đạo"
+                  className="kpi-card cursor-pointer bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#FFC000]"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-slate-500 uppercase">Pre-sale/POC & Chỉ đạo</span>
+                    <span className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-xs"><i className="fa-solid fa-gavel"></i></span>
                   </div>
-                  <div className="mt-1 text-[11px] text-amber-700 font-semibold">Đã qua ngày dự kiến chốt</div>
-                </div>
-
-                <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#003B7A]">
-                  <div className="text-xs font-bold text-slate-500 uppercase">CP Pre-sale/POC & Chỉ đạo</div>
-                  <div className="mt-2 flex items-baseline gap-2">
-                    <span className="text-2xl font-extrabold text-[#003B7A]">{fmt(kpis.totalPrePoc)}</span>
-                    <span className="text-xs text-slate-500">tr • {kpis.pendingDir} kiến nghị</span>
+                  <div className="mt-2 flex items-baseline gap-1.5">
+                    <span className="text-xl font-extrabold text-[#003B7A]">{fmt(kpis.totalPrePoc)}</span>
+                    <span className="text-xs text-slate-500">tr • <b className="text-amber-600">{kpis.pendingDir}</b> kiến nghị</span>
                   </div>
-                  <div className="mt-1 text-[11px] text-slate-500">Chi phí thực tế đã phát sinh</div>
+                  <div className="mt-1 text-[11px] text-amber-700 font-semibold">Click để lọc deal chờ chỉ đạo →</div>
                 </div>
               </div>
 
-              {/* TẦNG 2: 2 BIỂU ĐỒ PHÂN TÍCH TRỰC QUAN */}
+              {/* =============== TẦNG 2: 4 BIỂU ĐỒ TRỰC QUAN ĐA CHIỀU =============== */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <ChartBox
                   id="chartFunnel"
-                  title="Phễu Pipeline OPEN theo Giai đoạn (trVND)"
+                  title="1. Phễu Pipeline OPEN theo Giai đoạn (trVND)"
                   subtitle="So sánh Ngân sách dự kiến và Doanh thu dự báo (Weighted) ở từng bước"
+                  badge="03_PIPELINE_DUAN"
                   type="bar"
                   data={chartFunnelData}
                   options={{
@@ -520,8 +712,9 @@
                 />
                 <ChartBox
                   id="chartSla"
-                  title="Điểm nghẽn SLA: TB Ngày thực tế vs SLA chuẩn"
-                  subtitle="Nguồn: Sheet 04_LICHSU_PIPELINE — Cột đỏ cao hơn xanh là bước đang tắc nghẽn"
+                  title="2. Điểm nghẽn SLA: TB Ngày thực tế vs SLA chuẩn"
+                  subtitle="Cột đỏ cao hơn xanh là bước đang tắc nghẽn vượt chuẩn thời gian"
+                  badge="04_LICHSU_PIPELINE"
                   type="bar"
                   data={chartSlaData}
                   options={{
@@ -529,9 +722,131 @@
                     scales: { y: { beginAtZero: true } }
                   }}
                 />
+                <ChartBox
+                  id="chartTopTtp"
+                  title="3. Top 10 Địa bàn (TTP) theo Phễu OPEN & Dự báo (trVND)"
+                  subtitle="Xếp hạng các địa bàn trọng điểm đang gánh doanh thu dự báo lớn nhất"
+                  badge="Top 10 TTP"
+                  type="bar"
+                  data={chartTopTtpData}
+                  options={{
+                    responsive: true, maintainAspectRatio: false,
+                    scales: { y: { beginAtZero: true } }
+                  }}
+                />
+                <ChartBox
+                  id="chartPlo"
+                  title="4. Cơ cấu Pipeline OPEN theo PLO (trVND)"
+                  subtitle="Phân bổ Ngân sách mở & Dự báo theo từng đơn vị chủ trì sản phẩm (PLO)"
+                  badge="Theo PLO"
+                  type="bar"
+                  data={chartPloData}
+                  options={{
+                    indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+                    scales: { x: { beginAtZero: true } }
+                  }}
+                />
               </div>
 
-              {/* TẦNG 3: BẢNG 2 CHẾ ĐỘ XEM (03_PIPELINE_DUAN & 04_LICHSU_PIPELINE) */}
+              {/* =============== TẦNG 3: BẢNG TỔNG HỢP ĐIỀU HÀNH NHANH (TTP / PLO) =============== */}
+              <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-extrabold text-[#003B7A] uppercase tracking-wide">
+                      <i className="fa-solid fa-table-columns mr-1.5 text-[#0094D9]"></i>Bảng Tổng hợp Nhanh
+                    </span>
+                    <div className="inline-flex rounded-lg bg-slate-200/70 p-0.5">
+                      <button
+                        onClick={() => setSummaryTab("TTP")}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${
+                          summaryTab === "TTP" ? "bg-[#003B7A] text-white" : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        Theo Địa bàn ({summaryTab === "TTP" ? summaryRows.length : filterOpts.tinh.length})
+                      </button>
+                      <button
+                        onClick={() => setSummaryTab("PLO")}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${
+                          summaryTab === "PLO" ? "bg-[#003B7A] text-white" : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        Theo PLO ({summaryTab === "PLO" ? summaryRows.length : filterOpts.plo.length})
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={() => setSummaryExpanded(!summaryExpanded)}
+                    className="text-xs font-bold text-slate-500 hover:text-[#003B7A] flex items-center gap-1"
+                  >
+                    {summaryExpanded ? <><i className="fa-solid fa-chevron-up"></i> Thu gọn</> : <><i className="fa-solid fa-chevron-down"></i> Mở rộng</>}
+                  </button>
+                </div>
+
+                {summaryExpanded && (
+                  <div className="overflow-x-auto max-h-64">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead className="sticky top-0 bg-slate-50 z-10">
+                        <tr className="text-[#003B7A] uppercase text-[10px] border-b border-slate-200">
+                          <th className="py-2.5 px-3 font-bold">{summaryTab === "TTP" ? "Địa bàn (TTP)" : "Mã PLO"}</th>
+                          <th className="py-2.5 px-3 font-bold text-right">Tổng Deal</th>
+                          <th className="py-2.5 px-3 font-bold text-right">Deal OPEN</th>
+                          <th className="py-2.5 px-3 font-bold text-right">Ngân sách mở (tr)</th>
+                          <th className="py-2.5 px-3 font-bold text-right">Dự báo Weighted (tr)</th>
+                          <th className="py-2.5 px-3 font-bold text-right">Đã chốt CLOSED (tr)</th>
+                          <th className="py-2.5 px-3 font-bold text-right">Win-rate</th>
+                          <th className="py-2.5 px-3 font-bold text-center">Cảnh báo Đỏ</th>
+                          <th className="py-2.5 px-3 font-bold text-center">Lọc nhanh</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {summaryRows.length === 0 ? (
+                          <tr><td colSpan="9" className="py-6 text-center text-slate-400">Không có dữ liệu tổng hợp.</td></tr>
+                        ) : summaryRows.map((r) => {
+                          const dec = r.closed + r.lost;
+                          const wr = dec > 0 ? Math.round((r.closed / dec) * 100) : 0;
+                          const isSelected = (summaryTab === "TTP" && fTinh === r.key) || (summaryTab === "PLO" && fPlo === r.key);
+                          return (
+                            <tr key={r.key} className={`hover:bg-sky-50/50 transition ${isSelected ? 'bg-sky-50 font-semibold' : ''}`}>
+                              <td className="py-2 px-3 font-bold text-[#003B7A]">{r.key}</td>
+                              <td className="py-2 px-3 text-right">{r.total}</td>
+                              <td className="py-2 px-3 text-right font-semibold text-[#0094D9]">{r.open}</td>
+                              <td className="py-2 px-3 text-right">{fmt(r.openBudget)}</td>
+                              <td className="py-2 px-3 text-right font-bold text-[#003B7A]">{fmt(r.forecast)}</td>
+                              <td className="py-2 px-3 text-right font-semibold text-[#00B050]">{fmt(r.closedBudget)} ({r.closed})</td>
+                              <td className="py-2 px-3 text-right">
+                                <span className={`font-bold ${wr >= 60 ? 'text-[#00B050]' : wr >= 40 ? 'text-amber-600' : 'text-slate-500'}`}>{wr}%</span>
+                              </td>
+                              <td className="py-2 px-3 text-center">
+                                {r.redAlert > 0 ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-red-100 text-[#D83A3A] font-bold text-[10px]">{r.redAlert}</span>
+                                ) : (
+                                  <span className="text-slate-300">0</span>
+                                )}
+                              </td>
+                              <td className="py-2 px-3 text-center">
+                                <button
+                                  onClick={() => {
+                                    if (summaryTab === "TTP") setFTinh(fTinh === r.key ? "ALL" : r.key);
+                                    else setFPlo(fPlo === r.key ? "ALL" : r.key);
+                                  }}
+                                  className={`px-2 py-0.5 rounded text-[10px] font-bold transition ${
+                                    isSelected ? 'bg-[#003B7A] text-white' : 'bg-slate-100 hover:bg-[#0094D9] text-slate-600 hover:text-white'
+                                  }`}
+                                >
+                                  {isSelected ? 'Bỏ lọc' : 'Soi chi tiết'}
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* =============== TẦNG 4: BẢNG CHI TIẾT CHKD & LỊCH SỬ CHUYỂN BƯỚC SLA =============== */}
               <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                 <div className="p-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2">
@@ -604,9 +919,9 @@
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {filteredDeals.length === 0 ? (
+                        {pagedRows.length === 0 ? (
                           <tr><td colSpan="7" className="py-8 text-center text-slate-400">Không có cơ hội phù hợp bộ lọc.</td></tr>
-                        ) : filteredDeals.slice(0, 100).map((d, idx) => {
+                        ) : pagedRows.map((d, idx) => {
                           const lvl = getAlertLevel(d);
                           const stUpper = String(d.trang_thai || '').toUpperCase();
                           return (
@@ -679,9 +994,9 @@
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {filteredHistory.length === 0 ? (
+                        {pagedRows.length === 0 ? (
                           <tr><td colSpan="7" className="py-8 text-center text-slate-400">Không có nhật ký chuyển bước.</td></tr>
-                        ) : filteredHistory.slice(0, 100).map((h, i) => {
+                        ) : pagedRows.map((h, i) => {
                           const over = Number(h.chenhlech_sla || 0);
                           return (
                             <tr key={h.log_id || i} className="hover:bg-sky-50/40">
@@ -703,9 +1018,34 @@
                     </table>
                   </div>
                 )}
+
+                {/* Thanh phân trang */}
+                <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                  <div>
+                    Hiển thị <b>{activeList.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1}</b>–<b>{Math.min(page * PAGE_SIZE, activeList.length)}</b> trên tổng <b>{activeList.length}</b> bản ghi
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => setPage(p => Math.max(1, p - 1))}
+                      disabled={page <= 1}
+                      className="px-2.5 py-1 rounded border border-slate-300 bg-white font-bold disabled:opacity-40 hover:bg-slate-100"
+                    >
+                      <i className="fa-solid fa-chevron-left"></i>
+                    </button>
+                    <span className="px-2 font-bold text-[#003B7A]">Trang {page} / {totalPages}</span>
+                    <button
+                      onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                      disabled={page >= totalPages}
+                      className="px-2.5 py-1 rounded border border-slate-300 bg-white font-bold disabled:opacity-40 hover:bg-slate-100"
+                    >
+                      <i className="fa-solid fa-chevron-right"></i>
+                    </button>
+                  </div>
+                </div>
               </div>
             </main>
 
+            {/* =============== TẦNG 5: FOOTER CHUẨN ĐỒNG BỘ =============== */}
             <footer className="bg-white border-t border-slate-200 px-6 py-3 text-[11px] text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-2">
               <div>© 2026 <b>VNPT-IT | Ban KDGP - TTĐHKD</b> • Hệ thống Điều hành SXKD & Quản trị Dữ liệu (Fullstack Sheets → GitHub)</div>
               <div>Đồng bộ dữ liệu: <b className="text-[#003B7A]">{updatedAt}</b></div>
