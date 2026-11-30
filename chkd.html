@@ -30,7 +30,7 @@
     const { useState, useEffect, useMemo, useRef } = React;
     Chart.defaults.font.family = "'Nunito', sans-serif";
 
-    // ================== CẤU HÌNH KẾT NỐI GAS API ==================
+    // ================== CẤU HÌNH KẾT NỐI ==================
     const GAS_API_URL = "https://script.google.com/macros/s/AKfycby6E6r6KhZ54J6by2s1PF8MqtOSJu74GcyqO4GsFnSwWd-GmDScZFrS5Brq0IwXlO1N/exec";
     const STORAGE_KEY_USER = "vnpt_dhkd_user_v1";
     const PAGE_SIZE = 50;
@@ -55,7 +55,6 @@
     // ================== HELPER ĐỊNH DẠNG & CẢNH BÁO ==================
     const fmt = (n, dec = 0) => Number(n || 0).toLocaleString('vi-VN', { minimumFractionDigits: dec, maximumFractionDigits: dec });
 
-    // Kiểm tra deal OPEN đã quá ngày dự kiến chốt
     function isSlipped(d) {
       if (String(d.trang_thai || '').toUpperCase() !== 'OPEN') return false;
       if (!d.ngay_dukienchot) return false;
@@ -63,12 +62,10 @@
       return !isNaN(dt.getTime()) && dt < new Date();
     }
 
-    // Kiểm tra deal OPEN ngâm tại 1 bước > 30 ngày
     function isStalled(d) {
       return String(d.trang_thai || '').toUpperCase() === 'OPEN' && Number(d.songay_trangthai || 0) > 30;
     }
 
-    // Xác định mức cảnh báo màu (Đỏ / Vàng / Xanh)
     function getAlertLevel(d) {
       if (d.mucdo_canhbao) return d.mucdo_canhbao;
       if (isSlipped(d) || isStalled(d) || (d.dexuat_chidao && !d.chidao_lanhdao)) return "Đỏ";
@@ -170,7 +167,7 @@
       const [loading, setLoading] = useState(false);
       const [authError, setAuthError] = useState("");
 
-      // Bộ lọc điều hành đa chiều (Đồng bộ chuẩn index.html)
+      // Bộ lọc điều hành đa chiều
       const [fTinh, setFTinh] = useState("ALL");
       const [fNhom, setFNhom] = useState("ALL");
       const [fPlo, setFPlo] = useState("ALL");
@@ -190,6 +187,8 @@
       const [selectedDeal, setSelectedDeal] = useState(null);
       const [chiDaoInput, setChiDaoInput] = useState("");
       const [savingChiDao, setSavingChiDao] = useState(false);
+
+      const canEditChiDao = ['ADMIN', 'L0', 'L1'].includes(String(user?.role || '').toUpperCase());
 
       const fetchData = async (email) => {
         setLoading(true);
@@ -219,7 +218,6 @@
         if (user && user.email) fetchData(user.email);
       }, []);
 
-      // Reset về trang 1 mỗi khi đổi bộ lọc
       useEffect(() => { setPage(1); }, [fTinh, fNhom, fPlo, fTrangThai, fStage, fAlert, quickTab, search, activeView]);
 
       const handleLogout = () => {
@@ -242,7 +240,6 @@
 
       const hasActiveFilter = fTinh !== "ALL" || fNhom !== "ALL" || fPlo !== "ALL" || fTrangThai !== "ALL" || fStage !== "ALL" || fAlert !== "ALL" || quickTab !== "ALL" || search.trim() !== "";
 
-      // Ghi chỉ đạo Lãnh đạo trực tiếp về Google Sheets (cột chidao_lanhdao)
       const handleSaveChiDao = async () => {
         if (!selectedDeal) return;
         setSavingChiDao(true);
@@ -267,7 +264,6 @@
         }
       };
 
-      // Danh sách giá trị duy nhất cho bộ lọc
       const filterOpts = useMemo(() => ({
         tinh: [...new Set(deals.map(d => d.ma_tinh).filter(Boolean))].sort(),
         nhom: [...new Set(deals.map(d => d.nhomspdv_code).filter(Boolean))].sort(),
@@ -276,7 +272,6 @@
         stage: [...new Set(deals.map(d => d.trangthai_pipeline).filter(Boolean))].sort()
       }), [deals]);
 
-      // Dữ liệu CHKD sau khi áp dụng bộ lọc chính (dùng cho KPI, Biểu đồ & Bảng tổng hợp)
       const baseFilteredDeals = useMemo(() => {
         return deals.filter(d => {
           if (fTinh !== "ALL" && d.ma_tinh !== fTinh) return false;
@@ -290,7 +285,6 @@
         });
       }, [deals, fTinh, fNhom, fPlo, fTrangThai, fStage, fAlert]);
 
-      // Dữ liệu CHKD sau khi áp dụng thêm QuickTab & Search (dùng cho Bảng chi tiết Tầng 4)
       const filteredDeals = useMemo(() => {
         return baseFilteredDeals.filter(d => {
           if (quickTab === "STALLED" && !isStalled(d)) return false;
@@ -307,7 +301,6 @@
         });
       }, [baseFilteredDeals, quickTab, search]);
 
-      // Lịch sử chuyển bước SLA đồng bộ theo bộ lọc
       const filteredHistory = useMemo(() => {
         const dealIds = new Set(baseFilteredDeals.map(d => d.ma_chkd));
         const hasMainFilter = fTinh !== "ALL" || fNhom !== "ALL" || fPlo !== "ALL" || fTrangThai !== "ALL" || fStage !== "ALL" || fAlert !== "ALL";
@@ -322,7 +315,7 @@
         });
       }, [history, baseFilteredDeals, fTinh, fNhom, fPlo, fTrangThai, fStage, fAlert, search]);
 
-      // ================== TẦNG 1: TÍNH 6 KPI CHIẾN LƯỢC ==================
+      // TẦNG 1: 6 KPI TRỌNG TÂM
       const kpis = useMemo(() => {
         const openDeals = baseFilteredDeals.filter(d => String(d.trang_thai || '').toUpperCase() === 'OPEN');
         const closedDeals = baseFilteredDeals.filter(d => String(d.trang_thai || '').toUpperCase() === 'CLOSED');
@@ -352,8 +345,7 @@
         };
       }, [baseFilteredDeals]);
 
-      // ================== TẦNG 2: 4 BIỂU ĐỒ TRỰC QUAN ==================
-      // Biểu đồ 1: Phễu Pipeline OPEN theo giai đoạn
+      // TẦNG 2: 4 BIỂU ĐỒ TRỰC QUAN
       const chartFunnelData = useMemo(() => {
         const map = {};
         baseFilteredDeals.filter(d => String(d.trang_thai || '').toUpperCase() === 'OPEN').forEach(d => {
@@ -372,7 +364,6 @@
         };
       }, [baseFilteredDeals]);
 
-      // Biểu đồ 2: Điểm nghẽn SLA (TB ngày thực tế vs SLA chuẩn)
       const chartSlaData = useMemo(() => {
         const map = {};
         filteredHistory.forEach(h => {
@@ -392,7 +383,6 @@
         };
       }, [filteredHistory]);
 
-      // Biểu đồ 3: Top 10 Địa bàn (TTP) theo Giá trị Phễu OPEN & Dự báo
       const chartTopTtpData = useMemo(() => {
         const map = {};
         baseFilteredDeals.filter(d => String(d.trang_thai || '').toUpperCase() === 'OPEN').forEach(d => {
@@ -411,7 +401,6 @@
         };
       }, [baseFilteredDeals]);
 
-      // Biểu đồ 4: Cơ cấu Pipeline OPEN theo PLO
       const chartPloData = useMemo(() => {
         const map = {};
         baseFilteredDeals.filter(d => String(d.trang_thai || '').toUpperCase() === 'OPEN').forEach(d => {
@@ -430,7 +419,7 @@
         };
       }, [baseFilteredDeals]);
 
-      // ================== TẦNG 3: BẢNG TỔNG HỢP THEO ĐỊA BÀN / PLO ==================
+      // TẦNG 3: BẢNG TỔNG HỢP NHANH
       const summaryRows = useMemo(() => {
         const map = {};
         baseFilteredDeals.forEach(d => {
@@ -468,7 +457,6 @@
         return history.filter(h => h.ma_chkd === selectedDeal.ma_chkd);
       }, [selectedDeal, history]);
 
-      // Menu Sidebar dùng chung toàn hệ thống
       const navItems = [
         { id: 'p1', label: 'Tổng quan SXKD', icon: 'fa-chart-line', href: 'index.html' },
         { id: 'p2', label: 'Khung pháp lý CĐS', icon: 'fa-landmark', href: 'phaply.html' },
@@ -484,39 +472,25 @@
 
       return (
         <div className="min-h-screen flex bg-[#F4F7FB]">
-          {/* =============== SIDEBAR CHUẨN DÙNG CHUNG =============== */}
+          {/* =============== SIDEBAR CHUẨN DÙNG CHUNG (LOGO CAO BẰNG HEADER lg:h-28) =============== */}
           <aside className={`${sidebarOpen ? 'w-52' : 'w-14'} bg-[#003B7A] text-white flex flex-col transition-all duration-200 shrink-0 shadow-xl z-20`}>
-            <div className="h-16 px-3 flex items-center justify-between border-b border-white/10">
-              {sidebarOpen && (
-                <div className="flex items-center gap-2 overflow-hidden">
+            <div className="h-16 lg:h-28 px-3 flex items-center justify-between border-b border-white/10 shrink-0">
+              {sidebarOpen ? (
+                <div className="flex items-center gap-2.5 overflow-hidden">
                   <VnptLogo size="sm" />
                   <div className="leading-tight truncate">
                     <div className="text-xs font-extrabold tracking-wide">VNPT-IT • KDGP</div>
                     <div className="text-[10px] text-sky-200">Executive War-Room</div>
                   </div>
                 </div>
-              )}
-              <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-1.5 rounded-lg hover:bg-white/10 text-sky-200">
-                <i className={`fa-solid ${sidebarOpen ? 'fa-bars-staggered' : 'fa-bars'}`}></i>
+              ) : null}
+              <button
+                onClick={() => setSidebarOpen(!sidebarOpen)}
+                className={`p-1.5 rounded-lg hover:bg-white/10 text-sky-200 ${!sidebarOpen ? 'mx-auto' : ''}`}
+                title={sidebarOpen ? 'Thu gọn menu' : 'Mở rộng menu'}
+              >
+                <i className="fa-solid fa-bars"></i>
               </button>
-            </div>
-
-            <div className="p-2.5 border-b border-white/10 bg-[#002D5E]">
-              {sidebarOpen ? (
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold truncate">{user.name}</div>
-                    <div className="text-[10px] text-sky-300 truncate">{user.role} • {user.scope}</div>
-                  </div>
-                  <button onClick={handleLogout} title="Đăng xuất" className="p-1.5 rounded-lg hover:bg-red-500/20 text-red-300 shrink-0">
-                    <i className="fa-solid fa-right-from-bracket"></i>
-                  </button>
-                </div>
-              ) : (
-                <button onClick={handleLogout} title={`Đăng xuất (${user.name})`} className="w-full p-1.5 rounded-lg hover:bg-red-500/20 text-red-300">
-                  <i className="fa-solid fa-right-from-bracket"></i>
-                </button>
-              )}
             </div>
 
             <nav className="flex-1 py-3 px-2 space-y-1">
@@ -537,24 +511,67 @@
 
           {/* =============== KHUNG NỘI DUNG CHÍNH =============== */}
           <div className="flex-1 flex flex-col min-w-0">
-            {/* HEADER & THANH BỘ LỌC ĐIỀU HÀNH STICKY (ĐỒNG BỘ INDEX.HTML) */}
-            <header className="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
-              {/* Hàng 1: Tiêu đề phân hệ & Trạng thái đồng bộ */}
-              <div className="px-6 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100">
-                <div>
+            {/* HEADER STICKY CAO lg:h-28 (112px) ĐỒNG BỘ TỔNG QUAN SXKD */}
+            <header className="bg-white border-b border-slate-200 px-6 py-2.5 lg:py-0 lg:h-28 flex flex-col justify-center sticky top-0 z-10 shadow-sm shrink-0">
+              {/* Hàng 1: Tiêu đề bên trái • Thông tin User & Đăng xuất bên phải */}
+              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 pb-2">
+                <div className="min-w-0">
                   <div className="text-[11px] font-bold uppercase tracking-wider text-[#0094D9]">
-                    Phân hệ 3 • 03_PIPELINE_DUAN & 04_LICHSU_PIPELINE
+                    PHẦN 3 • 03_PIPELINE_DUAN & 04_LICHSU_PIPELINE
                   </div>
-                  <h1 className="text-lg font-extrabold text-[#003B7A]">
+                  <h1 className="text-lg font-extrabold text-[#003B7A] leading-tight truncate">
                     Cơ hội Kinh doanh (Pipeline) & Kiểm soát SLA
                   </h1>
                 </div>
 
+                <div className="flex items-center justify-end gap-3 min-w-0">
+                  <div className="text-right min-w-0">
+                    <div className="text-xs font-extrabold text-slate-800 truncate">{user.name}</div>
+                    <div
+                      className="text-[11px] text-slate-500 truncate max-w-[240px] sm:max-w-md xl:max-w-2xl"
+                      title={`${user.role} • ${user.scope}`}
+                    >
+                      {user.role} • {user.scope}
+                    </div>
+                  </div>
+                  <button
+                    onClick={handleLogout}
+                    className="px-3 py-1.5 rounded-lg border border-red-200 bg-red-50/70 hover:bg-red-100 text-[#D83A3A] text-xs font-bold flex items-center gap-1.5 transition shrink-0"
+                  >
+                    <i className="fa-solid fa-right-from-bracket"></i> Đăng xuất
+                  </button>
+                </div>
+              </div>
+
+              {/* Hàng 2: Bộ lọc đa chiều bên trái • Nút Đồng bộ bên phải */}
+              <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-semibold">
-                    <i className="fa-solid fa-shield-halved text-[#003B7A]"></i>
-                    Phạm vi: <b className="text-[#003B7A]">{user.scope}</b>
-                  </span>
+                  <select value={fTinh} onChange={e => setFTinh(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0094D9]">
+                    <option value="ALL">Địa bàn: Tất cả</option>
+                    {filterOpts.tinh.map(v => <option key={v} value={v}>{v}</option>)}
+                  </select>
+                  <select value={fNhom} onChange={e => setFNhom(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0094D9]">
+                    <option value="ALL">Nhóm SPDV: Tất cả</option>
+                    {filterOpts.nhom.map(v => <option key={v} value={v}>{v}</option>)}
+                  </select>
+                  <select value={fPlo} onChange={e => setFPlo(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0094D9]">
+                    <option value="ALL">PLO: Tất cả</option>
+                    {filterOpts.plo.map(v => <option key={v} value={v}>{v}</option>)}
+                  </select>
+                  <select value={fTrangThai} onChange={e => setFTrangThai(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0094D9]">
+                    <option value="ALL">Trạng thái: Tất cả</option>
+                    {filterOpts.trangThai.map(v => <option key={v} value={v}>{v}</option>)}
+                  </select>
+                  <select value={fStage} onChange={e => setFStage(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0094D9]">
+                    <option value="ALL">Giai đoạn: Tất cả</option>
+                    {filterOpts.stage.map(v => <option key={v} value={v}>{v}</option>)}
+                  </select>
+                  <select value={fAlert} onChange={e => setFAlert(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0094D9]">
+                    <option value="ALL">Cảnh báo: Tất cả</option>
+                    <option value="Đỏ">🔴 Đỏ</option>
+                    <option value="Vàng">🟡 Vàng</option>
+                    <option value="Xanh">🟢 Xanh</option>
+                  </select>
                   {hasActiveFilter && (
                     <button
                       onClick={resetAllFilters}
@@ -563,53 +580,20 @@
                       <i className="fa-solid fa-filter-circle-xmark"></i> Xóa lọc
                     </button>
                   )}
-                  <button
-                    onClick={() => fetchData(user.email)}
-                    className="px-3 py-1.5 bg-[#0094D9] hover:bg-[#007bb5] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs transition"
-                  >
-                    <i className={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`}></i> Đồng bộ
-                  </button>
                 </div>
-              </div>
 
-              {/* Hàng 2: Thanh bộ lọc đa chiều toàn trang */}
-              <div className="px-6 py-2.5 bg-slate-50/80 flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-bold text-slate-500 uppercase mr-1">
-                  <i className="fa-solid fa-sliders mr-1 text-[#0094D9]"></i>Bộ lọc:
-                </span>
-                <select value={fTinh} onChange={e => setFTinh(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold focus:ring-2 focus:ring-[#0094D9] focus:outline-none">
-                  <option value="ALL">Địa bàn (34 TTP): Tất cả</option>
-                  {filterOpts.tinh.map(v => <option key={v} value={v}>{v}</option>)}
-                </select>
-                <select value={fNhom} onChange={e => setFNhom(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold focus:ring-2 focus:ring-[#0094D9] focus:outline-none">
-                  <option value="ALL">Nhóm SPDV: Tất cả</option>
-                  {filterOpts.nhom.map(v => <option key={v} value={v}>{v}</option>)}
-                </select>
-                <select value={fPlo} onChange={e => setFPlo(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold focus:ring-2 focus:ring-[#0094D9] focus:outline-none">
-                  <option value="ALL">PLO: Tất cả</option>
-                  {filterOpts.plo.map(v => <option key={v} value={v}>{v}</option>)}
-                </select>
-                <select value={fTrangThai} onChange={e => setFTrangThai(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold focus:ring-2 focus:ring-[#0094D9] focus:outline-none">
-                  <option value="ALL">Trạng thái: Tất cả</option>
-                  {filterOpts.trangThai.map(v => <option key={v} value={v}>{v}</option>)}
-                </select>
-                <select value={fStage} onChange={e => setFStage(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold focus:ring-2 focus:ring-[#0094D9] focus:outline-none">
-                  <option value="ALL">Giai đoạn Pipeline: Tất cả</option>
-                  {filterOpts.stage.map(v => <option key={v} value={v}>{v}</option>)}
-                </select>
-                <select value={fAlert} onChange={e => setFAlert(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold focus:ring-2 focus:ring-[#0094D9] focus:outline-none">
-                  <option value="ALL">Cảnh báo: Tất cả</option>
-                  <option value="Đỏ">🔴 Mức Đỏ</option>
-                  <option value="Vàng">🟡 Mức Vàng</option>
-                  <option value="Xanh">🟢 Mức Xanh</option>
-                </select>
+                <button
+                  onClick={() => fetchData(user.email)}
+                  className="px-3.5 py-1.5 bg-[#0094D9] hover:bg-[#007bb5] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0"
+                >
+                  <i className={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`}></i> Đồng bộ
+                </button>
               </div>
             </header>
 
             <main className="flex-1 p-6 space-y-5 max-w-[1600px] w-full mx-auto">
               {/* =============== TẦNG 1: LƯỚI 6 THẺ KPI CHIẾN LƯỢC =============== */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-                {/* KPI 1: Tổng Quy mô Phễu */}
                 <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#003B7A]">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-bold text-slate-500 uppercase">Tổng Quy mô Phễu</span>
@@ -624,7 +608,6 @@
                   </div>
                 </div>
 
-                {/* KPI 2: Phễu OPEN & Dự báo Weighted (KPI 6) */}
                 <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#0094D9]">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-bold text-slate-500 uppercase">Phễu OPEN / Dự báo</span>
@@ -637,7 +620,6 @@
                   <div className="mt-1 text-[11px] text-slate-600 font-semibold">Ngân sách mở: {fmt(kpis.openBudget)} tr</div>
                 </div>
 
-                {/* KPI 3: Đã Chốt Hợp đồng (CLOSED) */}
                 <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#00B050]">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-bold text-slate-500 uppercase">Đã Chốt (CLOSED)</span>
@@ -650,7 +632,6 @@
                   <div className="mt-1 text-[11px] text-[#00B050] font-semibold">Sẵn sàng chuyển bước Hợp đồng</div>
                 </div>
 
-                {/* KPI 4: Tỷ lệ Thắng Deal (KPI 5) */}
                 <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-emerald-500">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-bold text-slate-500 uppercase">Win-rate Thực tế</span>
@@ -665,7 +646,6 @@
                   <div className="mt-1 text-[11px] text-slate-500">Ngưỡng điều hành: <b>≥ 60%</b></div>
                 </div>
 
-                {/* KPI 5: Rủi ro Ngâm >30d & Trễ hạn chốt */}
                 <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#D83A3A]">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-bold text-slate-500 uppercase">Ngâm & Trễ Hạn Chốt</span>
@@ -678,7 +658,6 @@
                   <div className="mt-1 text-[11px] text-[#D83A3A] font-semibold">Giá trị trễ hạn: {fmt(kpis.slippedBudget)} tr</div>
                 </div>
 
-                {/* KPI 6: CP Pre-sale/POC & Chờ Chỉ đạo LĐ */}
                 <div
                   onClick={() => { setActiveView("deals"); setQuickTab(quickTab === "ALERT" ? "ALL" : "ALERT"); }}
                   title="Bấm để lọc nhanh các CHKD đang chờ Lãnh đạo chỉ đạo"
@@ -1105,25 +1084,33 @@
 
                   <div>
                     <label className="block font-bold text-[#003B7A] mb-1.5">Ý kiến Chỉ đạo của Lãnh đạo (ghi trực tiếp về cột <code>chidao_lanhdao</code>):</label>
-                    <textarea
-                      rows="3"
-                      value={chiDaoInput}
-                      onChange={e => setChiDaoInput(e.target.value)}
-                      placeholder="Nhập chỉ đạo tháo gỡ vướng mắc, thúc đẩy chốt Deal hoặc điều chỉnh nguồn lực..."
-                      className="w-full border border-slate-300 rounded-lg p-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#0094D9]"
-                    ></textarea>
+                    {canEditChiDao ? (
+                      <textarea
+                        rows="3"
+                        value={chiDaoInput}
+                        onChange={e => setChiDaoInput(e.target.value)}
+                        placeholder="Nhập chỉ đạo tháo gỡ vướng mắc, thúc đẩy chốt Deal hoặc điều chỉnh nguồn lực..."
+                        className="w-full border border-slate-300 rounded-lg p-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#0094D9]"
+                      ></textarea>
+                    ) : (
+                      <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 min-h-[60px]">
+                        {selectedDeal.chidao_lanhdao || <span className="text-slate-400 italic">Chưa có ý kiến chỉ đạo của Lãnh đạo (Chỉ L0/L1/Admin được cập nhật).</span>}
+                      </div>
+                    )}
                   </div>
                 </div>
 
                 <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
                   <button onClick={() => setSelectedDeal(null)} className="px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-200">Đóng</button>
-                  <button
-                    onClick={handleSaveChiDao}
-                    disabled={savingChiDao}
-                    className="px-4 py-2 rounded-lg text-xs font-bold bg-[#003B7A] hover:bg-[#002855] text-white flex items-center gap-1.5"
-                  >
-                    {savingChiDao && <i className="fa-solid fa-spinner fa-spin"></i>} Lưu chỉ đạo
-                  </button>
+                  {canEditChiDao && (
+                    <button
+                      onClick={handleSaveChiDao}
+                      disabled={savingChiDao}
+                      className="px-4 py-2 rounded-lg text-xs font-bold bg-[#003B7A] hover:bg-[#002855] text-white flex items-center gap-1.5"
+                    >
+                      {savingChiDao && <i className="fa-solid fa-spinner fa-spin"></i>} Lưu chỉ đạo
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
