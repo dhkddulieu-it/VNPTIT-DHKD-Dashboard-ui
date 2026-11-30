@@ -45,38 +45,19 @@
     const GAS_API_URL = "https://script.google.com/macros/s/AKfycby6E6r6KhZ54J6by2s1PF8MqtOSJu74GcyqO4GsFnSwWd-GmDScZFrS5Brq0IwXlO1N/exec";
     const STORAGE_KEY_USER = "vnpt_dhkd_user_v1";
 
-    // Logo VNPT nền trắng bo góc giống Hình 2
-    function VnptSidebarBrand({ collapsed }) {
-      if (collapsed) {
-        return (
-          <div className="w-10 h-10 rounded-lg bg-white flex items-center justify-center shadow-sm mx-auto">
-            <img
-              src="./logo-vnpt.png" alt="VNPT" className="h-6 w-auto object-contain"
-              onError={(e) => {
-                e.target.replaceWith(Object.assign(document.createElement('span'), {
-                  className: 'text-[#003B7A] font-extrabold text-xs', innerText: 'VNPT'
-                }));
-              }}
-            />
-          </div>
-        );
-      }
+    function VnptLogo({ size = "sm" }) {
+      const imgCls = size === "lg" ? "h-12 w-auto" : "h-10 w-auto";
       return (
-        <div className="flex flex-col items-center text-center">
-          <div className="bg-white rounded-lg px-5 py-2 shadow-sm inline-flex items-center justify-center">
-            <img
-              src="./logo-vnpt.png" alt="VNPT" className="h-7 w-auto object-contain"
-              onError={(e) => {
-                e.target.replaceWith(Object.assign(document.createElement('span'), {
-                  className: 'text-[#003B7A] font-black text-lg tracking-wider', innerText: 'VNPT'
-                }));
-              }}
-            />
-          </div>
-          <div className="mt-2 text-[10px] font-bold uppercase tracking-widest text-sky-200">
-            Hệ thống điều hành
-          </div>
-        </div>
+        <img
+          src="./logo-vnpt.png" alt="VNPT"
+          className={`${imgCls} object-contain shrink-0 brightness-0 invert`}
+          onError={(e) => {
+            // Fallback hiển thị chữ VN màu trắng nếu lỗi ảnh
+            e.target.replaceWith(Object.assign(document.createElement('span'), {
+              className: 'text-white font-extrabold text-base tracking-tight shrink-0', innerText: 'VN'
+            }));
+          }}
+        />
       );
     }
 
@@ -518,7 +499,7 @@
         });
       }, [summaryRows, quickTab, search]);
 
-      // TẦNG 2 - Biểu đồ 1: Xu hướng 12 tháng (Thực hiện vs Kế hoạch)
+      // TẦNG 2 - Biểu đồ 1: Xu hướng 12 tháng (Kế hoạch xanh dương đậm #003B7A, Thực hiện giữ nguyên #0094D9)
       const chartTrend12MData = useMemo(() => {
         const khArr = Array(12).fill(0);
         const thArr = Array(12).fill(0); // Tháng chưa có thực hiện (T11, T12...) giữ = 0
@@ -539,7 +520,7 @@
         return {
           labels: Array.from({ length: 12 }, (_, i) => `T${i + 1}`),
           datasets: [
-            { label: 'Kế hoạch tháng', data: khArr, backgroundColor: '#CBD5E1', borderRadius: 4 },
+            { label: 'Kế hoạch tháng', data: khArr, backgroundColor: '#003B7A', borderRadius: 4 },
             { label: 'Thực hiện tháng', data: thArr, backgroundColor: '#0094D9', borderRadius: 4 }
           ]
         };
@@ -574,45 +555,48 @@
         // KHUNG NGOÀI: Cố định 100vh x 100vw, không cuộn toàn trang
         <div style={{ height: '100vh', width: '100vw', overflow: 'hidden' }} className="flex bg-[#F4F7FB]">
 
-          {/* =============== SIDEBAR CỐ ĐỊNH FULL CHIỀU DỌC (GIỐNG HÌNH 2) =============== */}
+          {/* =============== SIDEBAR CỐ ĐỊNH FULL CHIỀU DỌC (LOGO & NÚT THU GỌN CŨ) =============== */}
           <aside
             style={{ height: '100vh', background: 'linear-gradient(180deg, #003B7A 0%, #002F63 100%)' }}
-            className={`${sidebarOpen ? 'w-56' : 'w-16'} shrink-0 text-white flex flex-col justify-between transition-all duration-200 z-30 shadow-xl select-none`}
+            className={`${sidebarOpen ? 'w-52' : 'w-14'} shrink-0 text-white flex flex-col transition-all duration-200 z-30 shadow-xl select-none`}
           >
-            {/* Khối trên: Brand Logo VNPT nền trắng + Menu điều hướng */}
-            <div className="flex flex-col flex-1 min-h-0">
-              <div className="py-5 px-3 border-b border-white/10 shrink-0">
-                <VnptSidebarBrand collapsed={!sidebarOpen} />
-              </div>
-
-              <nav className="flex-1 py-4 px-2.5 space-y-1.5 overflow-y-auto">
-                {navItems.map(item => (
-                  <a
-                    key={item.id} href={item.href}
-                    title={item.label}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-bold tracking-wide transition ${
-                      item.active
-                        ? 'bg-[#0094D9] text-white shadow-md'
-                        : 'text-white/85 hover:bg-white/10 hover:text-white'
-                    }`}
-                  >
-                    <i className={`fa-solid ${item.icon} w-4 text-center text-sm shrink-0`}></i>
-                    {sidebarOpen && <span className="truncate">{item.label}</span>}
-                  </a>
-                ))}
-              </nav>
-            </div>
-
-            {/* Khối đáy: Nút thu gọn / mở rộng sidebar */}
-            <div className="p-2.5 border-t border-white/10 shrink-0">
+            {/* Logo VNPT-IT • KDGP & Nút mở rộng/thu gọn menu */}
+            <div className={`h-16 px-3 flex items-center ${sidebarOpen ? 'justify-between' : 'justify-center'} border-b border-white/10 shrink-0`}>
+              {sidebarOpen && (
+                <div className="flex items-center gap-2 overflow-hidden">
+                  <VnptLogo size="sm" />
+                  <div className="leading-tight truncate">
+                    <div className="text-xs font-extrabold tracking-wide">VNPT-IT • KDGP</div>
+                    <div className="text-[10px] text-sky-200">Executive War-Room</div>
+                  </div>
+                </div>
+              )}
               <button
                 onClick={() => setSidebarOpen(!sidebarOpen)}
-                className="w-full py-2 px-3 rounded-lg hover:bg-white/10 text-sky-200 hover:text-white text-xs font-semibold flex items-center justify-center gap-2 transition"
+                title={sidebarOpen ? "Thu gọn menu" : "Mở rộng menu"}
+                className="p-1.5 rounded-lg hover:bg-white/10 text-sky-200 hover:text-white transition"
               >
-                <i className={`fa-solid ${sidebarOpen ? 'fa-angles-left' : 'fa-angles-right'}`}></i>
-                {sidebarOpen && <span>Thu gọn menu</span>}
+                <i className={`fa-solid ${sidebarOpen ? 'fa-bars-staggered' : 'fa-bars'}`}></i>
               </button>
             </div>
+
+            {/* Thanh điều hướng */}
+            <nav className="flex-1 py-3 px-2 space-y-1 overflow-y-auto">
+              {navItems.map(item => (
+                <a
+                  key={item.id} href={item.href}
+                  title={item.label}
+                  className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-semibold transition ${
+                    item.active
+                      ? 'bg-[#0094D9] text-white shadow-md'
+                      : 'text-sky-100/80 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <i className={`fa-solid ${item.icon} w-4 text-center shrink-0`}></i>
+                  {sidebarOpen && <span className="truncate">{item.label}</span>}
+                </a>
+              ))}
+            </nav>
           </aside>
 
           {/* =============== KHUNG PHẢI: HEADER CỐ ĐỊNH + CONTENT CUỘN ĐỘC LẬP =============== */}
