@@ -1107,7 +1107,7 @@
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
                         <tr className="bg-slate-50 text-[#003B7A] uppercase text-[11px] border-b border-slate-200">
-                          <th className="py-3 px-3 font-bold">Địa bàn / Mã CHKD</th>
+                          <th className="py-3 px-3 font-bold w-32 max-w-[130px]">Địa bàn / Mã CHKD</th>
                           <th className="py-3 px-3 font-bold">Dự án / Khách hàng / SPDV</th>
                           <th className="py-3 px-3 font-bold">Giai đoạn & Ngâm</th>
                           <th className="py-3 px-3 font-bold text-right">Ngân sách / Dự báo</th>
@@ -1124,10 +1124,10 @@
                           const stUpper = String(d.trang_thai || '').toUpperCase();
                           return (
                             <tr key={d.ma_chkd || idx} className="hover:bg-sky-50/40 transition">
-                              <td className="py-3 px-3 align-top whitespace-nowrap">
+                              <td className="py-3 px-3 align-top w-32 max-w-[130px]">
                                 <span className="inline-block px-2 py-0.5 rounded bg-[#003B7A] text-white font-bold text-[10px] mb-1">{d.ma_tinh}</span>
-                                <div className="font-bold text-slate-800">{d.ma_chkd}</div>
-                                <span className={`inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                <div className="font-bold text-slate-800 break-all leading-snug">{d.ma_chkd}</div>
+                                <span className={`inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${
                                   stUpper === 'CLOSED' ? 'bg-emerald-100 text-[#00B050]' : stUpper === 'LOST' ? 'bg-red-100 text-[#D83A3A]' : 'bg-sky-100 text-[#0094D9]'
                                 }`}>{d.trang_thai}</span>
                               </td>
