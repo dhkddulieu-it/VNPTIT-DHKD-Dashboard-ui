@@ -12,11 +12,24 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://script.google.com" />
+  <link rel="preconnect" href="https://script.googleusercontent.com" />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root { --vnpt-navy: #003B7A; --vnpt-blue: #0094D9; --vnpt-green: #00B050; --vnpt-yellow: #FFC000; --vnpt-red: #D83A3A; }
-    body, button, input, select, textarea { font-family: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-    body { background: #F4F7FB; color: #1E293B; }
+    /* Khóa khung nhìn 100% màn hình để Sidebar và Header đứng cố định */
+    html, body, #root {
+      height: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+    body, button, input, select, textarea {
+      font-family: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #F4F7FB;
+      color: #1E293B;
+    }
     .kpi-card { transition: transform .15s ease, box-shadow .15s ease; }
     .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 10px 20px -5px rgba(0, 59, 122, .12); }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -32,6 +45,33 @@
 
     const GAS_API_URL = "https://script.google.com/macros/s/AKfycby6E6r6KhZ54J6by2s1PF8MqtOSJu74GcyqO4GsFnSwWd-GmDScZFrS5Brq0IwXlO1N/exec";
     const STORAGE_KEY_USER = "vnpt_dhkd_user_v1";
+    const STORAGE_KEY_PO_CACHE = "vnpt_dhkd_po_cache_v1";
+
+    class ErrorBoundary extends React.Component {
+      constructor(props) {
+        super(props);
+        this.state = { hasError: false, message: "" };
+      }
+      static getDerivedStateFromError(error) {
+        return { hasError: true, message: error?.message || String(error) };
+      }
+      render() {
+        if (this.state.hasError) {
+          return (
+            <div className="min-h-screen flex items-center justify-center p-6 bg-slate-100">
+              <div className="bg-white border border-red-200 rounded-xl p-6 max-w-lg w-full shadow-lg">
+                <h2 className="text-base font-extrabold text-[#D83A3A] mb-2">Lỗi hiển thị giao diện Triển khai PO & Phân bổ Nhà máy</h2>
+                <pre className="text-xs bg-red-50 text-red-900 p-3 rounded-lg overflow-x-auto">{this.state.message}</pre>
+                <button onClick={() => window.location.reload()} className="mt-4 px-4 py-2 bg-[#003B7A] text-white text-xs font-bold rounded-lg">
+                  Tải lại trang
+                </button>
+              </div>
+            </div>
+          );
+        }
+        return this.props.children;
+      }
+    }
 
     function VnptLogo({ size = "sm" }) {
       const imgCls = size === "lg" ? "h-12 w-auto" : "h-10 w-auto";
@@ -110,9 +150,17 @@
         try { return JSON.parse(localStorage.getItem(STORAGE_KEY_USER) || "null"); } catch { return null; }
       });
       const [sidebarOpen, setSidebarOpen] = useState(true);
-      const [poList, setPoList] = useState([]);
-      const [phanBo, setPhanBo] = useState([]);
-      const [updatedAt, setUpdatedAt] = useState("");
+      const cachedInit = useMemo(() => {
+        try {
+          if (!user || !user.email) return null;
+          const raw = JSON.parse(localStorage.getItem(`${STORAGE_KEY_PO_CACHE}_${user.email}`) || "null");
+          return raw && Array.isArray(raw.poList) ? raw : null;
+        } catch { return null; }
+      }, []);
+
+      const [poList, setPoList] = useState(() => cachedInit ? (cachedInit.poList || []) : []);
+      const [phanBo, setPhanBo] = useState(() => cachedInit ? (cachedInit.phanBo || []) : []);
+      const [updatedAt, setUpdatedAt] = useState(() => cachedInit ? (cachedInit.updatedAt || "") : "");
       const [loading, setLoading] = useState(false);
       const [authError, setAuthError] = useState("");
 
@@ -127,31 +175,40 @@
       const [chiDaoInput, setChiDaoInput] = useState("");
       const [savingChiDao, setSavingChiDao] = useState(false);
 
-      const fetchData = async (email) => {
+      const fetchData = async (email, forceRefresh = false) => {
         setLoading(true);
         setAuthError("");
+        const cacheKey = `${STORAGE_KEY_PO_CACHE}_${email}`;
         try {
-          const res = await fetch(`${GAS_API_URL}?action=getPoData&email=${encodeURIComponent(email)}`);
+          const url = `${GAS_API_URL}?action=getPoData&email=${encodeURIComponent(email)}${forceRefresh ? '&refresh=1' : ''}`;
+          const res = await fetch(url);
           const json = await res.json();
           if (json.status !== 'success') {
             setAuthError(json.message || 'Không có quyền truy cập');
             setUser(null);
             localStorage.removeItem(STORAGE_KEY_USER);
+            localStorage.removeItem(cacheKey);
           } else {
             localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(json.user));
             setUser(json.user);
-            setPoList(json.poList || []);
-            setPhanBo(json.phanBo || []);
-            setUpdatedAt(json.updatedAt || '');
+            const nextPO = json.poList || [];
+            const nextPB = json.phanBo || [];
+            const nextUpd = json.updatedAt || '';
+            setPoList(nextPO);
+            setPhanBo(nextPB);
+            setUpdatedAt(nextUpd);
+            try {
+              localStorage.setItem(cacheKey, JSON.stringify({ poList: nextPO, phanBo: nextPB, updatedAt: nextUpd }));
+            } catch (e) {}
           }
         } catch (err) {
-          setAuthError("Lỗi kết nối GAS API: " + err.message);
+          if (!poList.length) setAuthError("Lỗi kết nối GAS API: " + err.message);
         } finally {
           setLoading(false);
         }
       };
 
-      useEffect(() => { if (user && user.email) fetchData(user.email); }, []);
+      useEffect(() => { if (user && user.email) fetchData(user.email, false); }, []);
 
       const handleLogout = () => { localStorage.removeItem(STORAGE_KEY_USER); setUser(null); setPoList([]); setPhanBo([]); };
 
@@ -167,11 +224,13 @@
           });
           const json = await res.json();
           if (json.status !== 'success') throw new Error(json.message || 'GAS từ chối ghi dữ liệu');
-          if (isPO) {
-            setPoList(prev => prev.map(p => p.ma_po_noibo === recordId ? { ...p, chidao_lanhdao: chiDaoInput } : p));
-          } else {
-            setPhanBo(prev => prev.map(x => x.ma_hangmuc === recordId ? { ...x, chidao_lanhdao: chiDaoInput } : x));
-          }
+          const nextPO = isPO ? poList.map(p => p.ma_po_noibo === recordId ? { ...p, chidao_lanhdao: chiDaoInput } : p) : poList;
+          const nextPB = !isPO ? phanBo.map(x => x.ma_hangmuc === recordId ? { ...x, chidao_lanhdao: chiDaoInput } : x) : phanBo;
+          setPoList(nextPO);
+          setPhanBo(nextPB);
+          try {
+            localStorage.setItem(`${STORAGE_KEY_PO_CACHE}_${user.email}`, JSON.stringify({ poList: nextPO, phanBo: nextPB, updatedAt }));
+          } catch (e) {}
           setModalItem(null);
         } catch (e) {
           alert("Lưu chỉ đạo thất bại: " + e.message);
@@ -284,11 +343,17 @@
       if (!user) return <LoginModal onLogin={fetchData} loading={loading} errorMsg={authError} />;
 
       return (
-        <div className="min-h-screen flex bg-[#F4F7FB]">
-          {/* =============== SIDEBAR CHUẨN DÙNG CHUNG (CAO BẰNG HEADER lg:h-28) =============== */}
-          <aside className={`${sidebarOpen ? 'w-52' : 'w-14'} bg-[#003B7A] text-white flex flex-col transition-all duration-200 shrink-0 shadow-xl z-20`}>
-            <div className="h-16 lg:h-28 px-3 flex items-center justify-between border-b border-white/10 shrink-0">
-              {sidebarOpen ? (
+        // KHUNG NGOÀI: Cố định 100vh x 100vw, không cuộn toàn trang
+        <div style={{ height: '100vh', width: '100vw', overflow: 'hidden' }} className="flex bg-[#F4F7FB]">
+
+          {/* =============== SIDEBAR CỐ ĐỊNH FULL CHIỀU DỌC =============== */}
+          <aside
+            style={{ height: '100vh', background: 'linear-gradient(180deg, #003B7A 0%, #002F63 100%)' }}
+            className={`${sidebarOpen ? 'w-52' : 'w-14'} shrink-0 text-white flex flex-col transition-all duration-200 z-30 shadow-xl select-none`}
+          >
+            {/* Logo VNPT-IT • KDGP & Nút mở rộng/thu gọn menu */}
+            <div className={`h-20 lg:h-28 px-3 flex items-center ${sidebarOpen ? 'justify-between' : 'justify-center'} border-b border-white/10 shrink-0`}>
+              {sidebarOpen && (
                 <div className="flex items-center gap-2.5 overflow-hidden">
                   <VnptLogo size="sm" />
                   <div className="leading-tight truncate">
@@ -296,31 +361,38 @@
                     <div className="text-[10px] text-sky-200">Executive War-Room</div>
                   </div>
                 </div>
-              ) : null}
+              )}
               <button
                 onClick={() => setSidebarOpen(!sidebarOpen)}
-                className={`p-1.5 rounded-lg hover:bg-white/10 text-sky-200 ${!sidebarOpen ? 'mx-auto' : ''}`}
-                title={sidebarOpen ? 'Thu gọn menu' : 'Mở rộng menu'}
+                title={sidebarOpen ? "Thu gọn menu" : "Mở rộng menu"}
+                className="p-1.5 rounded-lg hover:bg-white/10 text-sky-200 hover:text-white transition"
               >
-                <i className="fa-solid fa-bars"></i>
+                <i className={`fa-solid ${sidebarOpen ? 'fa-bars-staggered' : 'fa-bars'}`}></i>
               </button>
             </div>
 
-            <nav className="flex-1 py-3 px-2 space-y-1">
+            {/* Thanh điều hướng */}
+            <nav className="flex-1 py-3 px-2 space-y-1 overflow-y-auto">
               {navItems.map(item => (
-                <a key={item.id} href={item.href}
+                <a
+                  key={item.id}
+                  href={item.href}
+                  title={item.label}
                   className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-semibold transition ${
-                    item.active ? 'bg-[#0094D9] text-white shadow-md' : 'text-sky-100/80 hover:bg-white/10 hover:text-white'
-                  }`}>
-                  <i className={`fa-solid ${item.icon} w-4 text-center`}></i>
+                    item.active
+                      ? 'bg-[#0094D9] text-white shadow-md'
+                      : 'text-sky-100/80 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <i className={`fa-solid ${item.icon} w-4 text-center shrink-0`}></i>
                   {sidebarOpen && <span className="truncate">{item.label}</span>}
                 </a>
               ))}
             </nav>
           </aside>
 
-          {/* =============== NỘI DUNG CHÍNH =============== */}
-          <div className="flex-1 flex flex-col min-w-0">
+          {/* =============== KHUNG PHẢI: HEADER CỐ ĐỊNH + CONTENT CUỘN ĐỘC LẬP =============== */}
+          <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
             {/* HEADER STICKY CAO lg:h-28 (112px) - HÀNG 1 GIỐNG INDEX.HTML, HÀNG 2 GIỮ NGUYÊN */}
             <header className="bg-white border-b border-slate-200 px-6 py-2.5 lg:py-0 lg:h-28 flex flex-col justify-center sticky top-0 z-10 shadow-sm shrink-0">
               {/* Hàng 1: Tiêu đề bên trái • User + Email + Đăng xuất nằm ngang bên phải */}
@@ -410,7 +482,7 @@
                 </div>
 
                 <button
-                  onClick={() => fetchData(user.email)}
+                  onClick={() => fetchData(user.email, true)}
                   className="px-3.5 py-1.5 bg-[#0094D9] hover:bg-[#007bb5] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0"
                 >
                   <i className={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`}></i> Đồng bộ
@@ -418,6 +490,8 @@
               </div>
             </header>
 
+            {/* VÙNG CONTENT CUỘN ĐỘC LẬP */}
+            <div className="flex-1 overflow-y-auto overflow-x-hidden flex flex-col">
             <main className="flex-1 p-6 space-y-5 max-w-[1600px] w-full mx-auto">
               {/* TẦNG 1: 5 THẺ KPI TRỌNG TÂM */}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
@@ -625,10 +699,11 @@
               </div>
             </main>
 
-            <footer className="bg-white border-t border-slate-200 px-6 py-3 text-[11px] text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-2">
+            <footer className="bg-white border-t border-slate-200 px-6 py-3 text-[11px] text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-2 shrink-0">
               <div>© 2026 <b>VNPT-IT | Ban KDGP - TTĐHKD</b> • Hệ thống Điều hành SXKD & Quản trị Dữ liệu (Fullstack Sheets → GitHub)</div>
               <div>Đồng bộ dữ liệu: <b className="text-[#003B7A]">{updatedAt}</b></div>
             </footer>
+            </div>
           </div>
 
           {/* =============== MODAL CHI TIẾT PO / HẠNG MỤC + CHỈ ĐẠO =============== */}
@@ -716,7 +791,7 @@
       );
     }
 
-    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    ReactDOM.createRoot(document.getElementById('root')).render(<ErrorBoundary><App /></ErrorBoundary>);
   </script>
 </body>
 </html>
