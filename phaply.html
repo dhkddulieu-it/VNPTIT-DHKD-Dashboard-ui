@@ -285,7 +285,7 @@
       const handleSaveChiDao = async () => {
         if (!modalRecord) return;
         const isTask = modalRecord.type === 'nhiemvu';
-        const recordId = isTask ? modalRecord.data.nhiemvu_id : modalRecord.data.phaply_id;
+        const recordId = isTask ? modalRecord.data.nhiemvu_id : modalRecord.data.nhomnhiemvu_id;
         setSavingChiDao(true);
         try {
           const res = await fetch(GAS_API_URL, {
@@ -302,7 +302,7 @@
           if (isTask) {
             setNhiemVuList(prev => prev.map(n => n.nhiemvu_id === recordId ? { ...n, chidao_lanhdao: chiDaoInput } : n));
           } else {
-            setPhapLyList(prev => prev.map(p => p.phaply_id === recordId ? { ...p, chidao_lanhdao: chiDaoInput } : p));
+            setPhapLyList(prev => prev.map(p => p.nhomnhiemvu_id === recordId ? { ...p, chidao_lanhdao: chiDaoInput } : p));
           }
           setModalRecord(null);
         } catch (e) {
@@ -312,11 +312,11 @@
         }
       };
 
-      // Map tra cứu nhanh Văn bản Pháp lý theo phaply_id
+      // Map tra cứu nhanh Văn bản Pháp lý theo nhomnhiemvu_id
       const phapLyMap = useMemo(() => {
         const m = new Map();
         phapLyList.forEach(p => {
-          if (p.phaply_id) m.set(String(p.phaply_id).trim().toUpperCase(), p);
+          if (p.nhomnhiemvu_id) m.set(String(p.nhomnhiemvu_id).trim().toUpperCase(), p);
         });
         return m;
       }, [phapLyList]);
@@ -338,7 +338,7 @@
           if (fLuong !== "ALL" && (n.luong_spdv || '') !== fLuong) return false;
           if (fPlo !== "ALL" && (n.plo_code || '') !== fPlo) return false;
           if (fTheLoai !== "ALL") {
-            const parent = phapLyMap.get(String(n.phaply_id || '').trim().toUpperCase());
+            const parent = phapLyMap.get(String(n.nhomnhiemvu_id || '').trim().toUpperCase());
             if (!parent || parent.the_loai_vb !== fTheLoai) return false;
           }
           return true;
@@ -349,13 +349,13 @@
       const baseFilteredPhapLy = useMemo(() => {
         const hasTaskChildFilter = fNhom !== "ALL" || fLuong !== "ALL" || fPlo !== "ALL";
         const matchedDocIds = hasTaskChildFilter
-          ? new Set(baseFilteredTasks.map(n => String(n.phaply_id || '').trim().toUpperCase()))
+          ? new Set(baseFilteredTasks.map(n => String(n.nhomnhiemvu_id || '').trim().toUpperCase()))
           : null;
 
         return phapLyList.filter(p => {
           if (fTinh !== "ALL" && p.ma_tinh !== fTinh) return false;
           if (fTheLoai !== "ALL" && p.the_loai_vb !== fTheLoai) return false;
-          if (matchedDocIds && !matchedDocIds.has(String(p.phaply_id || '').trim().toUpperCase())) return false;
+          if (matchedDocIds && !matchedDocIds.has(String(p.nhomnhiemvu_id || '').trim().toUpperCase())) return false;
           return true;
         });
       }, [phapLyList, baseFilteredTasks, fTinh, fTheLoai, fNhom, fLuong, fPlo]);
@@ -371,7 +371,7 @@
 
           if (search.trim()) {
             const q = search.toLowerCase();
-            const hay = `${n.ma_tinh} ${n.nhiemvu_id} ${n.phaply_id} ${n.ten_nhiem_vu} ${n.spdv_du_kien} ${n.plo_code} ${n.ma_chkd_link} ${n.doi_thu_canh_tranh}`.toLowerCase();
+            const hay = `${n.ma_tinh} ${n.nhiemvu_id} ${n.nhomnhiemvu_id} ${n.ten_nhiem_vu} ${n.spdv_du_kien} ${n.plo_code} ${n.ma_chkd_link} ${n.doithu_canhtranh}`.toLowerCase();
             if (!hay.includes(q)) return false;
           }
           return true;
@@ -383,7 +383,7 @@
           if (quickTab === "ALERT" && !(getAlertLevel(p) === "Đỏ" || (p.dexuat_chidao && !p.chidao_lanhdao))) return false;
           if (search.trim()) {
             const q = search.toLowerCase();
-            const hay = `${p.ma_tinh} ${p.phaply_id} ${p.so_ky_hieu_vb} ${p.the_loai_vb} ${p.nhom_nhiem_vu_trong_tam} ${p.co_quan_ban_hanh}`.toLowerCase();
+            const hay = `${p.ma_tinh} ${p.nhomnhiemvu_id} ${p.so_ky_hieu_vb} ${p.the_loai_vb} ${p.nhom_nhiem_vu_trong_tam} ${p.co_quan_ban_hanh}`.toLowerCase();
             if (!hay.includes(q)) return false;
           }
           return true;
@@ -395,26 +395,28 @@
         const docCount = baseFilteredPhapLy.length;
         const docProvinces = new Set(baseFilteredPhapLy.map(p => p.ma_tinh).filter(Boolean)).size;
         const docBudget = baseFilteredPhapLy.reduce((s, p) => s + Number(p.tong_ngan_sach_du_kien || 0), 0);
-
+      
         const taskCount = baseFilteredTasks.length;
-        const taskBudget = baseFilteredTasks.reduce((s, n) => s + Number(n.kinh_phi_du_kien || 0), 0);
-
+        // Đếm số nhóm nhiệm vụ duy nhất (kiểm tra lại đúng tên cột nhóm trong sheet 01_PHAPLY_NHIEMVU)
+        const taskGroupCount = new Set(baseFilteredTasks.map(n => n.nhom_nhiemvu || n.nhom_nv).filter(Boolean)).size;
+        const taskBudget = baseFilteredTasks.reduce((s, n) => s + Number(n.kinhphi_dukien || 0), 0);
+      
         const converted = baseFilteredTasks.filter(isConvertedToChkd);
-        const convertedBudget = converted.reduce((s, n) => s + Number(n.kinh_phi_du_kien || 0), 0);
+        const convertedBudget = converted.reduce((s, n) => s + Number(n.kinhphi_dukien || 0), 0);
         const convertRate = taskCount > 0 ? Math.round((converted.length / taskCount) * 100) : 0;
-
+      
         const vnptTasks = baseFilteredTasks.filter(isVnptPursuing);
-        const vnptBudget = vnptTasks.reduce((s, n) => s + Number(n.kinh_phi_du_kien || 0), 0);
-
+        const vnptBudget = vnptTasks.reduce((s, n) => s + Number(n.kinhphi_dukien || 0), 0);
+      
         const compTasks = baseFilteredTasks.filter(isCompetitorThreat);
-        const compBudget = compTasks.reduce((s, n) => s + Number(n.kinh_phi_du_kien || 0), 0);
-
+        const compBudget = compTasks.reduce((s, n) => s + Number(n.kinhphi_dukien || 0), 0);
+      
         const pendingTaskDir = baseFilteredTasks.filter(n => n.dexuat_chidao && !n.chidao_lanhdao).length;
         const pendingDocDir = baseFilteredPhapLy.filter(p => p.dexuat_chidao && !p.chidao_lanhdao).length;
-
+      
         return {
           docCount, docProvinces, docBudget,
-          taskCount, taskBudget,
+          taskCount, taskGroupCount, taskBudget, // Xuất thêm taskGroupCount
           convertedCount: converted.length, convertedBudget, convertRate,
           vnptCount: vnptTasks.length, vnptBudget,
           compCount: compTasks.length, compBudget,
@@ -426,10 +428,10 @@
       const chartTruCotData = useMemo(() => {
         const map = {};
         baseFilteredTasks.forEach(n => {
-          const k = n.nhom_tru_cot || 'Chưa phân trụ cột';
+          const k = n.lop_kientruc || 'Chưa phân trụ cột';
           if (!map[k]) map[k] = { total: 0, chkd: 0 };
-          map[k].total += Number(n.kinh_phi_du_kien || 0);
-          if (isConvertedToChkd(n)) map[k].chkd += Number(n.kinh_phi_du_kien || 0);
+          map[k].total += Number(n.kinhphi_dukien || 0);
+          if (isConvertedToChkd(n)) map[k].chkd += Number(n.kinhphi_dukien || 0);
         });
         const sorted = Object.entries(map).sort((a, b) => b[1].total - a[1].total);
         return {
@@ -446,7 +448,7 @@
         baseFilteredTasks.forEach(n => {
           const k = n.ma_tinh || 'Khác';
           if (!map[k]) map[k] = { chkd: 0, vnpt: 0, comp: 0, total: 0 };
-          const kp = Number(n.kinh_phi_du_kien || 0);
+          const kp = Number(n.kinhphi_dukien || 0);
           map[k].total += kp;
           if (isConvertedToChkd(n)) map[k].chkd += kp;
           else if (isCompetitorThreat(n)) map[k].comp += kp;
@@ -478,10 +480,10 @@
           const k = summaryTab === "TTP" ? (n.ma_tinh || 'Khác') : (n.plo_code || '(Chưa gán)');
           if (!map[k]) map[k] = { key: k, docs: 0, tasks: 0, budget: 0, chkd: 0, chkdBudget: 0, comp: 0, redAlert: 0 };
           map[k].tasks += 1;
-          map[k].budget += Number(n.kinh_phi_du_kien || 0);
+          map[k].budget += Number(n.kinhphi_dukien || 0);
           if (isConvertedToChkd(n)) {
             map[k].chkd += 1;
-            map[k].chkdBudget += Number(n.kinh_phi_du_kien || 0);
+            map[k].chkdBudget += Number(n.kinhphi_dukien || 0);
           }
           if (isCompetitorThreat(n)) map[k].comp += 1;
           if (getAlertLevel(n) === 'Đỏ') map[k].redAlert += 1;
@@ -500,8 +502,8 @@
       // Danh sách nhiệm vụ con khi mở Modal 1 Văn bản Pháp lý
       const childTasksOfModalDoc = useMemo(() => {
         if (!modalRecord || modalRecord.type !== 'phaply') return [];
-        const pid = String(modalRecord.data.phaply_id || '').trim().toUpperCase();
-        return nhiemVuList.filter(n => String(n.phaply_id || '').trim().toUpperCase() === pid);
+        const pid = String(modalRecord.data.nhomnhiemvu_id || '').trim().toUpperCase();
+        return nhiemVuList.filter(n => String(n.nhomnhiemvu_id || '').trim().toUpperCase() === pid);
       }, [modalRecord, nhiemVuList]);
 
       const navItems = [
@@ -698,11 +700,22 @@
                     <span className="text-[11px] font-bold text-slate-500 uppercase">Tổng Nhiệm vụ Bóc tách</span>
                     <span className="w-7 h-7 rounded-lg bg-[#0094D9]/10 text-[#0094D9] flex items-center justify-center text-xs"><i className="fa-solid fa-list-check"></i></span>
                   </div>
-                  <div className="mt-2 flex items-baseline gap-1.5">
-                    <span className="text-xl font-extrabold text-[#0094D9]">{fmt(kpis.taskBudget)}</span>
-                    <span className="text-xs text-slate-500">tr ({kpis.taskCount} NV)</span>
+                  {/* Dòng chính: Tổng số nhiệm vụ (Số nhóm nhiệm vụ) */}
+                  <div className="mt-1.5 flex items-baseline gap-1.5">
+                    <span className="text-2xl font-extrabold text-[#003B7A]">
+                      {fmtNum(kpis.taskCount)}
+                    </span>
+                    <span className="text-xs font-bold text-slate-600">
+                      ({fmtNum(kpis.taskGroupCount)} nhóm)
+                    </span>
                   </div>
-                  <div className="mt-1 text-[11px] text-slate-500">Từ sheet 01_PHAPLY_NHIEMVU</div>
+                  {/* Dòng phụ: Thay "Từ sheet 01_PHAPLY_NHIEMVU" bằng tổng giá trị ngân sách */}
+                  <div className="mt-1.5 text-[11px] font-semibold text-slate-500">
+                    Tổng giá trị ngân sách của các nhiệm vụ:{' '}
+                    <span className="font-bold text-[#0094D9]">
+                      {fmtNum(kpis.taskBudget)} tr
+                    </span>
+                  </div>
                 </div>
 
                 <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#00B050]">
@@ -983,11 +996,11 @@
                               <td className="py-3 px-3 align-top whitespace-nowrap">
                                 <span className="inline-block px-2 py-0.5 rounded bg-[#003B7A] text-white font-bold text-[10px] mb-1">{n.ma_tinh}</span>
                                 <div className="font-bold text-slate-800">{n.nhiemvu_id}</div>
-                                <div className="text-[10px] text-slate-500">VB: {n.phaply_id || '—'}</div>
+                                <div className="text-[10px] text-slate-500">VB: {n.nhomnhiemvu_id || '—'}</div>
                               </td>
                               <td className="py-3 px-3 align-top max-w-sm">
                                 <div className="font-bold text-slate-800 line-clamp-2">{n.ten_nhiem_vu}</div>
-                                <div className="text-[11px] text-slate-500 mt-0.5">{n.nhom_tru_cot || n.nhom_nhiem_vu || '—'}</div>
+                                <div className="text-[11px] text-slate-500 mt-0.5">{n.lop_kientruc || n.nhom_nhiem_vu || '—'}</div>
                                 <div className="mt-1 flex flex-wrap gap-1">
                                   {n.spdv_du_kien && <span className="px-1.5 py-0.5 bg-sky-50 text-[#0094D9] rounded text-[10px] font-bold">{n.spdv_du_kien}</span>}
                                   {n.plo_code && <span className="px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded text-[10px]">{n.plo_code}</span>}
@@ -995,27 +1008,27 @@
                               </td>
                               <td className="py-3 px-3 align-top">
                                 <div className="font-semibold text-slate-700">{n.nguon_von || '—'}</div>
-                                <div className="text-[10px] text-slate-500 mt-0.5">Vốn: <b>{n.tinh_trang_von || 'Chưa rõ'}</b></div>
+                                <div className="text-[10px] text-slate-500 mt-0.5">Vốn: <b>{n.tinhtrang_von || 'Chưa rõ'}</b></div>
                                 <div className="text-[10px] text-slate-500">GĐ: {n.nam_trien_khai || '—'}</div>
                               </td>
                               <td className="py-3 px-3 align-top text-right whitespace-nowrap">
-                                <div className="font-extrabold text-[#003B7A]">{fmt(n.kinh_phi_du_kien)} tr</div>
+                                <div className="font-extrabold text-[#003B7A]">{fmt(n.kinhphi_dukien)} tr</div>
                                 {n.clo_pic && <div className="text-[10px] text-slate-500 mt-0.5">PIC: {n.clo_pic}</div>}
                               </td>
                               <td className="py-3 px-3 align-top">
                                 <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${
                                   isChkd ? 'bg-emerald-100 text-[#00B050]' : isComp ? 'bg-red-100 text-[#D83A3A]' : 'bg-sky-100 text-[#0094D9]'
                                 }`}>
-                                  {n.trang_thai_khai_thac || 'Chưa cập nhật'}
+                                  {n.trangthai_khaithac || 'Chưa cập nhật'}
                                 </span>
                                 {n.ma_chkd_link && (
                                   <div className="mt-1 text-[10px] font-bold text-[#00B050]">
                                     <i className="fa-solid fa-link mr-1"></i>CHKD: {n.ma_chkd_link}
                                   </div>
                                 )}
-                                {n.doi_thu_canh_tranh && (
+                                {n.doithu_canhtranh && (
                                   <div className="mt-1 text-[10px] font-bold text-[#D83A3A]">
-                                    <i className="fa-solid fa-triangle-exclamation mr-1"></i>Đối thủ: {n.doi_thu_canh_tranh}
+                                    <i className="fa-solid fa-triangle-exclamation mr-1"></i>Đối thủ: {n.doithu_canhtranh}
                                   </div>
                                 )}
                               </td>
@@ -1061,10 +1074,10 @@
                         ) : pagedRows.map((p, idx) => {
                           const lvl = getAlertLevel(p);
                           return (
-                            <tr key={p.phaply_id || idx} className="hover:bg-sky-50/40 transition">
+                            <tr key={p.nhomnhiemvu_id || idx} className="hover:bg-sky-50/40 transition">
                               <td className="py-3 px-3 align-top whitespace-nowrap">
                                 <span className="inline-block px-2 py-0.5 rounded bg-[#003B7A] text-white font-bold text-[10px] mb-1">{p.ma_tinh}</span>
-                                <div className="font-bold text-slate-800">{p.phaply_id}</div>
+                                <div className="font-bold text-slate-800">{p.nhomnhiemvu_id}</div>
                                 <span className="inline-block mt-0.5 px-1.5 py-0.5 bg-sky-50 text-[#0094D9] rounded text-[10px] font-bold">{p.the_loai_vb || 'Văn bản'}</span>
                               </td>
                               <td className="py-3 px-3 align-top max-w-sm">
@@ -1156,7 +1169,7 @@
                 <div className="bg-[#003B7A] text-white px-5 py-3.5 flex justify-between items-center">
                   <div>
                     <div className="text-[10px] uppercase text-sky-300">
-                      {modalRecord.data.ma_tinh} • {modalRecord.type === 'nhiemvu' ? modalRecord.data.nhiemvu_id : modalRecord.data.phaply_id}
+                      {modalRecord.data.ma_tinh} • {modalRecord.type === 'nhiemvu' ? modalRecord.data.nhiemvu_id : modalRecord.data.nhomnhiemvu_id}
                     </div>
                     <h2 className="text-sm font-bold">
                       {modalRecord.type === 'nhiemvu' ? modalRecord.data.ten_nhiem_vu : `${modalRecord.data.so_ky_hieu_vb || ''} - ${modalRecord.data.nhom_nhiem_vu_trong_tam || ''}`}
@@ -1168,12 +1181,12 @@
                 <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
                   {modalRecord.type === 'nhiemvu' ? (
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
-                      <div><span className="text-slate-400">Văn bản pháp lý gốc:</span><b className="block">{modalRecord.data.phaply_id || '—'}</b></div>
-                      <div><span className="text-slate-400">Trụ cột / Nhóm NV:</span><b className="block">{modalRecord.data.nhom_tru_cot || modalRecord.data.nhom_nhiem_vu || '—'}</b></div>
+                      <div><span className="text-slate-400">Văn bản pháp lý gốc:</span><b className="block">{modalRecord.data.nhomnhiemvu_id || '—'}</b></div>
+                      <div><span className="text-slate-400">Trụ cột / Nhóm NV:</span><b className="block">{modalRecord.data.lop_kientruc || modalRecord.data.nhom_nhiem_vu || '—'}</b></div>
                       <div><span className="text-slate-400">SPDV / PLO dự kiến:</span><b className="block">{modalRecord.data.spdv_du_kien || '—'} ({modalRecord.data.plo_code || '—'})</b></div>
-                      <div><span className="text-slate-400">Kinh phí dự kiến:</span><b className="block text-[#003B7A]">{fmt(modalRecord.data.kinh_phi_du_kien)} tr ({modalRecord.data.nguon_von || '—'})</b></div>
-                      <div><span className="text-slate-400">Tình trạng vốn / Năm:</span><b className="block">{modalRecord.data.tinh_trang_von || '—'} ({modalRecord.data.nam_trien_khai || '—'})</b></div>
-                      <div><span className="text-slate-400">Khai thác / CHKD / Đối thủ:</span><b className="block">{modalRecord.data.trang_thai_khai_thac || '—'} {modalRecord.data.ma_chkd_link ? `• ${modalRecord.data.ma_chkd_link}` : ''} {modalRecord.data.doi_thu_canh_tranh ? `• ĐT: ${modalRecord.data.doi_thu_canh_tranh}` : ''}</b></div>
+                      <div><span className="text-slate-400">Kinh phí dự kiến:</span><b className="block text-[#003B7A]">{fmt(modalRecord.data.kinhphi_dukien)} tr ({modalRecord.data.nguon_von || '—'})</b></div>
+                      <div><span className="text-slate-400">Tình trạng vốn / Năm:</span><b className="block">{modalRecord.data.tinhtrang_von || '—'} ({modalRecord.data.nam_trien_khai || '—'})</b></div>
+                      <div><span className="text-slate-400">Khai thác / CHKD / Đối thủ:</span><b className="block">{modalRecord.data.trangthai_khaithac || '—'} {modalRecord.data.ma_chkd_link ? `• ${modalRecord.data.ma_chkd_link}` : ''} {modalRecord.data.doithu_canhtranh ? `• ĐT: ${modalRecord.data.doithu_canhtranh}` : ''}</b></div>
                     </div>
                   ) : (
                     <>
@@ -1188,16 +1201,16 @@
                           Danh sách Nhiệm vụ bóc tách thuộc văn bản ({childTasksOfModalDoc.length} NV)
                         </div>
                         {childTasksOfModalDoc.length === 0 ? (
-                          <div className="p-3 bg-slate-50 rounded-lg text-slate-400">Chưa có nhiệm vụ bóc tách cho mã {modalRecord.data.phaply_id}.</div>
+                          <div className="p-3 bg-slate-50 rounded-lg text-slate-400">Chưa có nhiệm vụ bóc tách cho mã {modalRecord.data.nhomnhiemvu_id}.</div>
                         ) : (
                           <div className="space-y-1.5 max-h-44 overflow-y-auto">
                             {childTasksOfModalDoc.map((c, i) => (
                               <div key={i} className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 gap-2">
                                 <div className="min-w-0">
                                   <div className="font-bold text-slate-800 truncate">{c.nhiemvu_id} • {c.ten_nhiem_vu}</div>
-                                  <div className="text-[10px] text-slate-500">{c.trang_thai_khai_thac || '—'} {c.ma_chkd_link ? `→ CHKD: ${c.ma_chkd_link}` : ''}</div>
+                                  <div className="text-[10px] text-slate-500">{c.trangthai_khaithac || '—'} {c.ma_chkd_link ? `→ CHKD: ${c.ma_chkd_link}` : ''}</div>
                                 </div>
-                                <span className="font-extrabold text-[#003B7A] shrink-0">{fmt(c.kinh_phi_du_kien)} tr</span>
+                                <span className="font-extrabold text-[#003B7A] shrink-0">{fmt(c.kinhphi_dukien)} tr</span>
                               </div>
                             ))}
                           </div>
