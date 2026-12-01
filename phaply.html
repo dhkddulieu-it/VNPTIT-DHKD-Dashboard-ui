@@ -232,6 +232,11 @@
 
       const canEditChiDao = ['ADMIN', 'L0', 'L1'].includes(String(user?.role || '').toUpperCase());
 
+      const fmtNum = (num) => new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(num || 0);
+      const fmtInt = (num) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(n || 0);
+      const fmtPct = (num) => `${(num * 100).toFixed(1)}%`;
+
+
       const fetchData = async (email) => {
         setLoading(true);
         setAuthError("");
