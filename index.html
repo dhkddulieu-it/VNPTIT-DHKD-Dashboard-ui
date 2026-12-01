@@ -3,32 +3,37 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VNPT-IT • KDGP | Tổng quan điều hành SXKD</title>
-  
-  <!-- Preconnect tăng tốc tải CDN -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preconnect" href="https://unpkg.com">
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  
+  <title>VNPT-IT | Ban KDGP - ĐHSXKD</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://script.google.com" />
+  <link rel="preconnect" href="https://script.googleusercontent.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
-    :root {
-      --vnpt-navy: #003B7A;
-      --vnpt-blue: #0094D9;
-      --vnpt-green: #00B050;
-      --vnpt-yellow: #FFC000;
-      --vnpt-red: #D83A3A;
+    :root { --vnpt-navy: #003B7A; --vnpt-blue: #0094D9; --vnpt-green: #00B050; --vnpt-yellow: #FFC000; --vnpt-red: #D83A3A; }
+    /* Khóa khung nhìn 100% màn hình để Sidebar và Header đứng cố định */
+    html, body, #root {
+      height: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
     }
-    body { font-family: 'Nunito', sans-serif; background-color: #F4F7FB; color: #1E293B; }
+    body, button, input, select, textarea {
+      font-family: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #F4F7FB;
+      color: #1E293B;
+    }
+    .kpi-card { transition: transform .15s ease, box-shadow .15s ease; }
+    .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 10px 20px -5px rgba(0, 59, 122, .12); }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
   </style>
 </head>
 <body>
@@ -36,391 +41,578 @@
 
   <script type="text/babel">
     const { useState, useEffect, useMemo, useRef } = React;
+    Chart.defaults.font.family = "'Nunito', sans-serif";
 
-    // ⚠️ THAY URL WEB APP GAS CỦA BẠN VÀO ĐÂY
+    // ================== CẤU HÌNH KẾT NỐI ==================
     const GAS_API_URL = "https://script.google.com/macros/s/AKfycby6E6r6KhZ54J6by2s1PF8MqtOSJu74GcyqO4GsFnSwWd-GmDScZFrS5Brq0IwXlO1N/exec";
-    const USER_STORAGE_KEY = "vnpt_dhkd_user_v1";
-    const DATA_CACHE_KEY = "vnpt_dhkd_cache_index_v2";
-    const MASTER_CACHE_KEY = "vnpt_dhkd_cache_master_v2";
-    const PAGE_SIZE = 50;
+    const STORAGE_KEY_USER = "vnpt_dhkd_user_v1";
+    const STORAGE_KEY_SXKD_CACHE = "vnpt_dhkd_sxkd_cache_v1";
 
-    // 1. ERROR BOUNDARY CHỐNG TRẮNG TRANG
-    class ErrorBoundary extends React.Component {
-      constructor(props) { super(props); this.state = { hasError: false, error: null }; }
-      static getDerivedStateFromError(error) { return { hasError: true, error }; }
-      render() {
-        if (this.state.hasError) {
-          return (
-            <div className="min-h-screen flex items-center justify-center p-6">
-              <div className="bg-white border-l-4 border-[#D83A3A] rounded-xl shadow-lg p-6 max-w-lg">
-                <h2 className="text-base font-extrabold text-[#D83A3A] mb-2">Lỗi hiển thị giao diện</h2>
-                <p className="text-xs text-slate-600 mb-4">{String(this.state.error)}</p>
-                <button onClick={() => { localStorage.removeItem(DATA_CACHE_KEY); window.location.reload(); }}
-                  className="px-4 py-2 bg-[#003B7A] text-white text-xs font-bold rounded-lg">
-                  Xóa Cache & Tải lại
-                </button>
-              </div>
-            </div>
-          );
-        }
-        return this.props.children;
-      }
+    function VnptLogo({ size = "sm" }) {
+      const imgCls = size === "lg" ? "h-12 w-auto" : "h-10 w-auto";
+      return (
+        <img
+          src="./logo-vnpt.png" alt="VNPT"
+          className={`${imgCls} object-contain shrink-0 brightness-0 invert`}
+          onError={(e) => {
+            // Fallback hiển thị chữ VN màu trắng nếu lỗi ảnh
+            e.target.replaceWith(Object.assign(document.createElement('span'), {
+              className: 'text-white font-extrabold text-base tracking-tight shrink-0', innerText: 'VN'
+            }));
+          }}
+        />
+      );
     }
 
-    // 2. HÀM TIỆN ÍCH CHUẨN HÓA SỐ & KHÓA NỐI
-    const normKey = (v) => String(v || "").trim().toUpperCase();
-    const toNum = (v) => {
-      if (typeof v === "number") return isNaN(v) ? 0 : v;
-      const n = parseFloat(String(v || "0").replace(/,/g, ""));
-      return isNaN(n) ? 0 : n;
-    };
-    const fmtTr = (v) => new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 }).format(toNum(v));
+    // Dữ liệu mẫu (chỉ chạy khi GAS_API_URL để trống)
+    const DEMO_SXKD = [
+      { thang: "10/2026", ma_tinh: "QNH", nhomspdv_code: "ATTT", luong_spdv: "B,C", plo_code: "", dt_kh_luyke: 4151.70, dt_kh_thang: 831.51, dt_th_luyke: 24933.55, dt_th_thang: 1082.41 },
+      { thang: "10/2026", ma_tinh: "QNH", nhomspdv_code: "CNNT", luong_spdv: "B,C", plo_code: "", dt_kh_luyke: 890.33, dt_kh_thang: 139.33, dt_th_luyke: 132.33, dt_th_thang: 4.11 },
+      { thang: "10/2026", ma_tinh: "QNH", nhomspdv_code: "GOV+DLTM", luong_spdv: "A", plo_code: "PLO_CSDLDANGANH", dt_kh_luyke: 25000, dt_kh_thang: 2500, dt_th_luyke: 12000, dt_th_thang: 1500 },
+      { thang: "10/2026", ma_tinh: "THA", nhomspdv_code: "GOV+DLTM", luong_spdv: "A", plo_code: "PLO_HANHCHINHSO", dt_kh_luyke: 120000, dt_kh_thang: 12000, dt_th_luyke: 42000, dt_th_thang: 5200 }
+    ];
 
-    // 3. COMPONENT BIỂU ĐỒ CHART.JS TỐI ƯU
-    function ChartBox({ type, data, options }) {
+    const DEMO_PIPELINE = [
+      { ma_tinh: "QNH", ma_chkd: "CHKD-QNH-007", nhomspdv_code: "GOV+DLTM", plo_code: "PLO_CSDLDANGANH", ten_spdv: "VNPT DMIT", ten_duan: "Tạo lập, xây dựng, cập nhật CSDL ngành Công thương", ten_khachhang: "Sở Công thương", ngay_dukienchot: "2026-11-01", thang: "11/2026", trang_thai: "OPEN", trangthai_pipeline: "3. Triển khai thử nghiệm/POC", songay_trangthai: 88, tile_thang: 40, ngansach_duan: 10000, doanhthu_dubao: 4000 },
+      { ma_tinh: "QNH", ma_chkd: "CHKD-QNH-002", nhomspdv_code: "GOV+DLTM", plo_code: "PLO_CSDLDANGANH", ten_spdv: "VNPT DMIT", ten_duan: "Tạo lập, xây dựng, cập nhật CSDL ngành Nội vụ", ten_khachhang: "Sở Nội vụ", ngay_dukienchot: "2026-07-01", thang: "07/2026", trang_thai: "CLOSED", trangthai_pipeline: "10. Hỗ trợ sau bán hàng", songay_trangthai: 0, tile_thang: 100, ngansach_duan: 9581.87, doanhthu_dubao: 9582 },
+      { ma_tinh: "THA", ma_chkd: "CHKD-THA-003", nhomspdv_code: "GOV+DLTM", plo_code: "PLO_HANHCHINHSO", ten_spdv: "VNPT ICS", ten_duan: "Xây dựng và triển khai hệ thống đài truyền thanh thông minh", ten_khachhang: "Sở KH&CN THA", ngay_dukienchot: "2026-12-15", thang: "12/2026", trang_thai: "OPEN", trangthai_pipeline: "4. Hình thành cơ hội khả thi (dự toán)", songay_trangthai: 15, tile_thang: 60, ngansach_duan: 118000, doanhthu_dubao: 70800 }
+    ];
+
+    // ================== HELPER ĐỊNH DẠNG & TÍNH TOÁN 6 KPI ==================
+    const fmt = (n, dec = 0) => Number(n || 0).toLocaleString('vi-VN', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+
+    function parseMonthOrder(mmYYYY) {
+      const p = String(mmYYYY || '').split('/');
+      if (p.length !== 2) return 0;
+      return parseInt(p[1], 10) * 100 + parseInt(p[0], 10);
+    }
+
+    function parseYear(mmYYYY) {
+      const p = String(mmYYYY || '').split('/');
+      return p.length === 2 ? parseInt(p[1], 10) : 0;
+    }
+
+    // Dự báo = ngansach_duan * tile_thang
+    function calcDealForecast(p) {
+      const budget = Number(p.ngansach_duan || 0);
+      const rate = Number(p.tile_thang || 0);
+      if (budget && rate) return budget * (rate > 1 ? rate / 100 : rate);
+      return Number(p.doanhthu_dubao || 0);
+    }
+
+    // Hàm tính trọn bộ 6 KPIs dùng chung
+    function calcSixKpis(sxkdRows, pipeRows, selectedOrder, selectedYear) {
+      let kh = 0; // Tổng kế hoạch 12 tháng = sum(dt_kh_thang)
+      let th = 0; // Tổng thực hiện lũy kế đến tháng lọc = sum(dt_th_thang)
+
+      sxkdRows.forEach(r => {
+        const ord = parseMonthOrder(r.thang);
+        const yr = parseYear(r.thang);
+        if (!selectedYear || yr === selectedYear) {
+          kh += Number(r.dt_kh_thang || 0);
+          if (!selectedOrder || (ord > 0 && ord <= selectedOrder)) {
+            th += Number(r.dt_th_thang || 0);
+          }
+        }
+      });
+
+      let totalPipeVal = 0, totalPipeCount = 0;
+      let openBudget = 0, openCount = 0, openForecast = 0;
+      let closedBudget = 0, closedCount = 0;
+      const openDeals = [];
+
+      pipeRows.forEach(p => {
+        const budget = Number(p.ngansach_duan || 0);
+        const st = String(p.trang_thai || '').toUpperCase().trim();
+        totalPipeVal += budget;
+        totalPipeCount += 1;
+
+        if (st === 'OPEN') {
+          openCount += 1;
+          openBudget += budget;
+          openForecast += calcDealForecast(p);
+          openDeals.push(p);
+        } else if (st === 'CLOSED') {
+          closedCount += 1;
+          closedBudget += budget;
+        }
+      });
+
+      const htPct = kh > 0 ? (th / kh) * 100 : (th > 0 ? 100 : 0);
+      const gap = Math.max(0, kh - th);
+      const totalProjected = th + openForecast;
+      const projPct = kh > 0 ? (totalProjected / kh) * 100 : (totalProjected > 0 ? 100 : 0);
+      const netGap = Math.max(0, gap - openForecast);
+      const coverage = gap > 0 ? openBudget / gap : (openBudget > 0 ? 9.9 : 0);
+
+      openDeals.sort((a, b) => calcDealForecast(b) - calcDealForecast(a));
+
+      return {
+        kh, th, htPct, gap,
+        totalPipeVal, totalPipeCount,
+        openBudget, openCount, openForecast,
+        closedBudget, closedCount,
+        totalProjected, projPct, netGap, coverage,
+        openDeals
+      };
+    }
+
+    function classifyScenario(row) {
+      if (row.projPct >= 100) {
+        return {
+          code: 'SAFE', label: 'Về đích an toàn', color: 'green',
+          advice: 'Tập trung kiểm soát tiến độ nghiệm thu, thanh toán để ghi nhận đủ doanh thu trong năm.'
+        };
+      }
+      if (row.netGap > 0 && row.coverage < 1.5) {
+        return {
+          code: 'THIEU_PHEU', label: 'Thiếu phễu (Báo động)', color: 'red',
+          advice: 'Phễu CHKD quá mỏng (<1.5x Gap). Quay về Phần 2 (01_PHAPLY_NVU) rà soát nhiệm vụ có vốn để mở mới CHKD ngay.'
+        };
+      }
+      return {
+        code: 'NGHEN_CHOT', label: 'Nghẽn chốt Deal', color: 'yellow',
+        advice: 'Phễu có quy mô nhưng tỷ lệ thắng/chốt còn thấp. Điều phối CLO + PLO đẩy nhanh các Deal Top giá trị sang ký HĐ.'
+      };
+    }
+
+    // ================== COMPONENT BIỂU ĐỒ CHART.JS ==================
+    function ChartBox({ id, title, subtitle, type, data, options, heightClass = "h-64" }) {
       const canvasRef = useRef(null);
       const chartRef = useRef(null);
 
       useEffect(() => {
         if (!canvasRef.current) return;
         if (chartRef.current) chartRef.current.destroy();
-        chartRef.current = new Chart(canvasRef.current, {
-          type,
-          data,
-          options: { responsive: true, maintainAspectRatio: false, animation: { duration: 250 }, ...options }
-        });
+        chartRef.current = new Chart(canvasRef.current, { type, data, options });
         return () => { if (chartRef.current) chartRef.current.destroy(); };
       }, [type, data, options]);
 
-      return <div className="h-64 w-full"><canvas ref={canvasRef}></canvas></div>;
-    }
-
-    // 4. MODAL ĐĂNG NHẬP XÁC THỰC QUA DMPHANQUYEN
-    function LoginModal({ users, onLogin, loadingMaster }) {
-      const [email, setEmail] = useState("");
-      const [err, setErr] = useState("");
-
-      const handleSubmit = (e) => {
-        e.preventDefault();
-        const cleanEmail = email.trim().toLowerCase();
-        if (!cleanEmail) return setErr("Vui lòng nhập email VNPT.");
-        const found = (users || []).find(u => String(u.email || "").trim().toLowerCase() === cleanEmail);
-        if (!found) return setErr("Email chưa được cấp quyền trong DMPHANQUYEN.");
-        if (String(found.stage_user || "").toUpperCase() === "LOCKED") return setErr("Tài khoản đang bị khóa.");
-
-        const userObj = {
-          email: cleanEmail,
-          name: cleanEmail.split("@")[0],
-          role: normKey(found.level || "VIEWER"),
-          scope: String(found.ma_ttp_truy_cap || "ALL").trim()
-        };
-        localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userObj));
-        onLogin(userObj);
-      };
-
       return (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <form onSubmit={handleSubmit} className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-6">
-            <div className="flex items-center gap-3 mb-5">
-              <div className="w-10 h-10 rounded-xl bg-[#003B7A] text-white flex items-center justify-center font-black">VNPT</div>
-              <div>
-                <div className="text-[11px] font-bold uppercase text-[#0094D9]">VNPT-IT • BAN KDGP</div>
-                <h1 className="text-base font-extrabold text-[#003B7A]">Đăng nhập Executive War-Room</h1>
-              </div>
-            </div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5">Email công vụ (@vnpt.vn)</label>
-            <input type="email" value={email} onChange={e => setEmail(e.target.value)}
-              placeholder="vd: bphuonglt@vnpt.vn"
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold mb-3 focus:outline-none focus:border-[#0094D9]" />
-            {err && <div className="text-xs font-bold text-[#D83A3A] mb-3"><i className="fa-solid fa-circle-exclamation mr-1"></i>{err}</div>}
-            <button type="submit" disabled={loadingMaster}
-              className="w-full py-2.5 bg-[#003B7A] hover:bg-[#0094D9] text-white rounded-lg text-xs font-extrabold transition">
-              {loadingMaster ? "Đang tải danh mục phân quyền..." : "Truy cập Hệ thống"}
-            </button>
-          </form>
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex flex-col">
+          <div className="mb-3">
+            <h3 className="text-sm font-bold text-[#003B7A] uppercase tracking-wide">{title}</h3>
+            {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+          </div>
+          <div className={`relative ${heightClass} w-full`}>
+            <canvas ref={canvasRef} id={id}></canvas>
+          </div>
         </div>
       );
     }
 
-    // 5. ỨNG DỤNG CHÍNH
-    function App() {
-      const [sidebarOpen, setSidebarOpen] = useState(true);
-      const [user, setUser] = useState(() => {
-        try { return JSON.parse(localStorage.getItem(USER_STORAGE_KEY)); } catch { return null; }
-      });
-
-      // ĐỌC CACHE LOCAL NGAY LẬP TỨC (0ms) ĐỂ RENDER KHÔNG CHỜ ĐỢI
-      const [masterData, setMasterData] = useState(() => {
-        try { return JSON.parse(localStorage.getItem(MASTER_CACHE_KEY)) || { users: [], ttp: [], plo: [], master: [] }; }
-        catch { return { users: [], ttp: [], plo: [], master: [] }; }
-      });
-      const [rawData, setRawData] = useState(() => {
-        try { return JSON.parse(localStorage.getItem(DATA_CACHE_KEY)) || { kh: [], pipe: [], hd: [], nvu: [], poc: [], updatedAt: "Đang đồng bộ..." }; }
-        catch { return { kh: [], pipe: [], hd: [], nvu: [], poc: [], updatedAt: "Đang đồng bộ..." }; }
-      });
-
-      const [syncing, setSyncing] = useState(false);
-      const [filterTtp, setFilterTtp] = useState("");
-      const [filterPlo, setFilterPlo] = useState("");
-      const [filterLuong, setFilterLuong] = useState("");
-      const [filterStage, setFilterStage] = useState("");
-      const [ribbonExpanded, setRibbonExpanded] = useState(false);
-      const [summaryTab, setSummaryTab] = useState("TTP"); // TTP | PLO
-      const [quickTab, setQuickTab] = useState("ALL"); // ALL | RED | OPEN | CLOSED
-      const [searchTxt, setSearchTxt] = useState("");
-      const [page, setPage] = useState(1);
-      const [selectedDeal, setSelectedDeal] = useState(null);
-      const [chiDaoInput, setChiDaoInput] = useState("");
-      const [savingChiDao, setSavingChiDao] = useState(false);
-
-      // FETCH SONG SONG MASTER + INDEX DATA (STALE-WHILE-REVALIDATE)
-      const fetchAllData = async (forceRefresh = false) => {
-        setSyncing(true);
-        try {
-          const q = forceRefresh ? "&refresh=1" : "";
-          const [resMaster, resIndex] = await Promise.all([
-            fetch(`${GAS_API_URL}?view=master${q}`).then(r => r.json()),
-            fetch(`${GAS_API_URL}?view=index${q}`).then(r => r.json())
-          ]);
-          if (resMaster && resMaster.ok) {
-            setMasterData(resMaster);
-            localStorage.setItem(MASTER_CACHE_KEY, JSON.stringify(resMaster));
-          }
-          if (resIndex && resIndex.ok) {
-            setRawData(resIndex);
-            localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(resIndex));
-          }
-        } catch (err) {
-          console.error("Lỗi đồng bộ API:", err);
-        } finally {
-          setSyncing(false);
-        }
-      };
-
-      useEffect(() => { fetchAllData(false); }, []);
-
-      // PHÂN QUYỀN PHẠM VI DỮ LIỆU THEO USER
-      const allowedTtps = useMemo(() => {
-        if (!user || !user.scope || user.scope === "ALL") return null;
-        return new Set(user.scope.split(",").map(s => normKey(s)));
-      }, [user]);
-
-      // TÍNH TOÁN TOÀN BỘ KPI, RIBBON, BIỂU ĐỒ TRONG 1 VÒNG LẶP DUY NHẤT (SINGLE-PASS)
-      const analytics = useMemo(() => {
-        const matchScope = (maTinh) => !allowedTtps || allowedTtps.has(normKey(maTinh));
-        const matchFilter = (row) => {
-          if (!matchScope(row.ma_tinh)) return false;
-          if (filterTtp && normKey(row.ma_tinh) !== filterTtp) return false;
-          if (filterPlo && normKey(row.plo_code) !== filterPlo) return false;
-          if (filterLuong && normKey(row.luong_spdv) !== filterLuong) return false;
-          return true;
-        };
-
-        // 1. Tổng hợp Kế hoạch & Thực hiện (02_KEHOACH_SXKD)
-        let dtKh = 0, dtTh = 0;
-        const ttpMap = {};
-        const ploMap = {};
-
-        (rawData.kh || []).forEach(r => {
-          if (!matchFilter(r)) return;
-          const khVal = toNum(r.dt_kh_luyke);
-          const thVal = toNum(r.dt_th_luyke);
-          dtKh += khVal;
-          dtTh += thVal;
-
-          const t = normKey(r.ma_tinh) || "KHÁC";
-          const p = normKey(r.plo_code) || "KHÁC";
-          if (!ttpMap[t]) ttpMap[t] = { key: t, kh: 0, th: 0, pipe: 0, openCount: 0, redCount: 0 };
-          if (!ploMap[p]) ploMap[p] = { key: p, kh: 0, th: 0, pipe: 0, openCount: 0, redCount: 0 };
-          ttpMap[t].kh += khVal; ttpMap[t].th += thVal;
-          ploMap[p].kh += khVal; ploMap[p].th += thVal;
-        });
-
-        // 2. Tổng hợp Thượng nguồn CĐS (01_PHAPLY_NHIEMVU)
-        let tongNvu = 0, nvuChuyenHoa = 0, nvuDoiThu = 0, quyMoThuongNguon = 0;
-        (rawData.nvu || []).forEach(r => {
-          if (!matchScope(r.ma_tinh)) return;
-          if (filterTtp && normKey(r.ma_tinh) !== filterTtp) return;
-          tongNvu++;
-          if (normKey(r.ma_CHKD)) {
-            nvuChuyenHoa++;
-            quyMoThuongNguon += toNum(r.ngansach);
-          }
-          if (String(r.trangthai_trienkhai || "").toLowerCase().includes("đối thủ")) nvuDoiThu++;
-        });
-
-        // 3. Tổng hợp Pipeline & Dải tiến trình (03_PIPELINE_DUAN)
-        const stageCounts = {};
-        let pipeOpenVal = 0, weightedForecast = 0, closedCount = 0, lostCount = 0;
-        const filteredDeals = [];
-
-        (rawData.pipe || []).forEach(r => {
-          if (!matchScope(r.ma_tinh)) return;
-          if (filterTtp && normKey(r.ma_tinh) !== filterTtp) return;
-          if (filterPlo && normKey(r.plo_code) !== filterPlo) return;
-
-          const st = normKey(r.trang_thai);
-          const pid = normKey(r.pipeline_ID);
-          if (st !== "LOST") stageCounts[pid] = (stageCounts[pid] || 0) + 1;
-
-          const val = toNum(r.doanhthu_dubao || r.ngansach_duan);
-          const prob = toNum(r.tile_thang) / 100;
-          const isRed = toNum(r.songay_trangthai) > 14 || normKey(r.mucdo_canhbao) === "RED";
-
-          if (st === "CLOSED") closedCount++;
-          else if (st === "LOST") lostCount++;
-          else {
-            pipeOpenVal += val;
-            weightedForecast += val * (prob || 0.3);
-          }
-
-          const t = normKey(r.ma_tinh) || "KHÁC";
-          const p = normKey(r.plo_code) || "KHÁC";
-          if (!ttpMap[t]) ttpMap[t] = { key: t, kh: 0, th: 0, pipe: 0, openCount: 0, redCount: 0 };
-          if (!ploMap[p]) ploMap[p] = { key: p, kh: 0, th: 0, pipe: 0, openCount: 0, redCount: 0 };
-          if (st !== "LOST") {
-            ttpMap[t].pipe += val;
-            ploMap[p].pipe += val;
-          }
-          if (st === "OPEN") {
-            ttpMap[t].openCount++;
-            ploMap[p].openCount++;
-          }
-          if (isRed) {
-            ttpMap[t].redCount++;
-            ploMap[p].redCount++;
-          }
-
-          // Lọc cho bảng chi tiết
-          if (filterStage && pid !== filterStage) return;
-          if (quickTab === "RED" && !isRed) return;
-          if (quickTab === "OPEN" && st !== "OPEN") return;
-          if (quickTab === "CLOSED" && st !== "CLOSED") return;
-          if (searchTxt) {
-            const q = searchTxt.toLowerCase();
-            const hay = `${r.ma_chkd} ${r.ten_duan} ${r.ten_khachhang} ${r.ma_tinh}`.toLowerCase();
-            if (!hay.includes(q)) return;
-          }
-          filteredDeals.push({ ...r, isRed });
-        });
-
-        const winRate = (closedCount + lostCount) > 0 ? (closedCount / (closedCount + lostCount)) * 100 : 0;
-        const pctHt = dtKh > 0 ? (dtTh / dtKh) * 100 : 0;
-
-        // Danh mục bước từ Master_Data (loại LOST, sắp xếp theo số trước dấu .)
-        const stages = (masterData.master || [])
-          .filter(m => m.pipeline_id && normKey(m.stage_chkd) !== "LOST")
-          .sort((a, b) => parseInt(a.pipeline_stage_chkd) - parseInt(b.pipeline_stage_chkd))
-          .map(m => ({
-            id: normKey(m.pipeline_id),
-            label: m.pipeline_stage_chkd,
-            count: stageCounts[normKey(m.pipeline_id)] || 0
-          }));
-
-        const ttpList = Object.values(ttpMap).sort((a, b) => b.pipe - a.pipe);
-        const ploList = Object.values(ploMap).sort((a, b) => b.pipe - a.pipe);
-
-        return {
-          dtKh, dtTh, pctHt,
-          tongNvu, nvuChuyenHoa, nvuDoiThu, quyMoThuongNguon,
-          pipeOpenVal, winRate, weightedForecast,
-          stages, ttpList, ploList, filteredDeals
-        };
-      }, [rawData, masterData, allowedTtps, filterTtp, filterPlo, filterLuong, filterStage, quickTab, searchTxt]);
-
-      // Dữ liệu biểu đồ Top 10 Địa bàn & Cơ cấu PLO
-      const chartTtpData = useMemo(() => {
-        const top10 = analytics.ttpList.slice(0, 10);
-        return {
-          labels: top10.map(i => i.key),
-          datasets: [
-            { label: "Doanh thu TH (tr)", data: top10.map(i => i.th), backgroundColor: "#00B050", borderRadius: 4 },
-            { label: "Phễu Pipeline (tr)", data: top10.map(i => i.pipe), backgroundColor: "#0094D9", borderRadius: 4 }
-          ]
-        };
-      }, [analytics.ttpList]);
-
-      const chartPloData = useMemo(() => {
-        const topPlo = analytics.ploList.slice(0, 8);
-        return {
-          labels: topPlo.map(i => i.key),
-          datasets: [{
-            data: topPlo.map(i => i.pipe),
-            backgroundColor: ["#003B7A", "#0094D9", "#00B050", "#FFC000", "#D83A3A", "#6366F1", "#14B8A6", "#F97316"]
-          }]
-        };
-      }, [analytics.ploList]);
-
-      const navItems = [
-        { label: "Tổng quan SXKD", href: "index.html", icon: "fa-chart-line", active: true },
-        { label: "Khung pháp lý CĐS", href: "phaply.html", icon: "fa-landmark" },
-        { label: "Cơ hội kinh doanh", href: "chkd.html", icon: "fa-funnel-dollar" },
-        { label: "Quản lý POC", href: "poc.html", icon: "fa-flask" },
-        { label: "Đấu thầu", href: "dauthau.html", icon: "fa-gavel" },
-        { label: "Hợp đồng", href: "hopdong.html", icon: "fa-file-contract" },
-        { label: "Triển khai", href: "po.html", icon: "fa-gears" },
-        { label: "Danh mục", href: "danhmuc.html", icon: "fa-database" }
-      ];
-
-      const canEditChiDao = user && ["ADMIN", "L0", "L1"].includes(user.role);
-      const pagedDeals = analytics.filteredDeals.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-      const totalPages = Math.max(1, Math.ceil(analytics.filteredDeals.length / PAGE_SIZE));
-      const hasFilter = filterTtp || filterPlo || filterLuong || filterStage;
-
-      const handleSaveChiDao = async () => {
-        if (!selectedDeal || !canEditChiDao) return;
-        setSavingChiDao(true);
-        try {
-          const res = await fetch(GAS_API_URL, {
-            method: "POST",
-            body: JSON.stringify({
-              action: "update_chidao",
-              view: "index",
-              sheetName: "03_PIPELINE_DUAN",
-              keyCol: "ma_chkd",
-              keyVal: selectedDeal.ma_chkd,
-              value: chiDaoInput
-            })
-          }).then(r => r.json());
-          if (res.ok) {
-            setSelectedDeal(null);
-            fetchAllData(true);
-          } else alert(res.error);
-        } finally {
-          setSavingChiDao(false);
-        }
-      };
-
-      if (!user) {
-        return <LoginModal users={masterData.users} onLogin={setUser} loadingMaster={syncing && !masterData.users.length} />;
-      }
+    // ================== COMPONENT BẢNG 6 KPI (TẦNG 3 - PLO) ==================
+    function SixKpiTable({ title, subtitle, colLabel, rows, searchPlaceholder, onInspect }) {
+      const [q, setQ] = useState("");
+      const filtered = useMemo(() => {
+        if (!q.trim()) return rows;
+        const kw = q.toLowerCase();
+        return rows.filter(r => r.key.toLowerCase().includes(kw));
+      }, [rows, q]);
 
       return (
-        <div className="min-h-screen flex bg-[#F4F7FB]">
-          {/* KHỐI 1: SIDEBAR */}
-          <aside className={`${sidebarOpen ? "w-52" : "w-14"} bg-[#003B7A] text-white flex flex-col shrink-0 shadow-xl z-20 transition-all duration-200`}>
-            <div className="h-16 lg:h-28 px-3 flex items-center justify-between border-b border-white/10 shrink-0">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-[#003B7A] uppercase tracking-wide">{title} ({filtered.length})</h3>
+              {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+            </div>
+            <div className="relative w-full sm:w-64">
+              <i className="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+              <input
+                type="text" value={q} onChange={e => setQ(e.target.value)}
+                placeholder={searchPlaceholder}
+                className="w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-[#0094D9]"
+              />
+            </div>
+          </div>
+
+          <div className="overflow-x-auto max-h-[460px] overflow-y-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead className="sticky top-0 z-10">
+                <tr className="bg-slate-50 text-[#003B7A] uppercase text-[11px] border-b border-slate-200">
+                  <th className="py-2.5 px-3 font-bold">#</th>
+                  <th className="py-2.5 px-3 font-bold">{colLabel}</th>
+                  <th className="py-2.5 px-3 font-bold text-right">KPI 1: TH / KH 12T (%HT)</th>
+                  <th className="py-2.5 px-3 font-bold text-right">KPI 2: Tổng Pipeline</th>
+                  <th className="py-2.5 px-3 font-bold text-right">KPI 3: Deal OPEN</th>
+                  <th className="py-2.5 px-3 font-bold text-right">KPI 4: Deal CLOSED</th>
+                  <th className="py-2.5 px-3 font-bold text-right">KPI 5: Dự báo (% DK HT)</th>
+                  <th className="py-2.5 px-3 font-bold text-right">KPI 6: Phủ phễu / Net Gap</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filtered.length === 0 ? (
+                  <tr><td colSpan="8" className="py-6 text-center text-slate-400">Không có dữ liệu phù hợp.</td></tr>
+                ) : filtered.map((r, idx) => (
+                  <tr key={r.key} onClick={() => onInspect && onInspect(r)} className="hover:bg-sky-50/50 transition cursor-pointer">
+                    <td className="py-2.5 px-3 text-slate-400 font-semibold">{idx + 1}</td>
+                    <td className="py-2.5 px-3 font-extrabold text-[#003B7A]">{r.key}</td>
+                    <td className="py-2.5 px-3 text-right">
+                      <div className="font-bold text-slate-800">{fmt(r.th)} / <span className="text-slate-500 font-normal">{fmt(r.kh)}</span></div>
+                      <span className={`text-[10px] font-bold ${r.htPct >= 80 ? 'text-[#00B050]' : r.htPct >= 50 ? 'text-amber-600' : 'text-[#D83A3A]'}`}>
+                        {fmt(r.htPct, 1)}% KH năm
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 text-right">
+                      <div className="font-bold text-slate-800">{fmt(r.totalPipeVal)}</div>
+                      <div className="text-[10px] text-slate-500">{r.totalPipeCount} deal</div>
+                    </td>
+                    <td className="py-2.5 px-3 text-right">
+                      <div className="font-bold text-amber-600">{fmt(r.openBudget)}</div>
+                      <div className="text-[10px] text-slate-500">{r.openCount} deal mở</div>
+                    </td>
+                    <td className="py-2.5 px-3 text-right">
+                      <div className="font-bold text-[#00B050]">{fmt(r.closedBudget)}</div>
+                      <div className="text-[10px] text-slate-500">{r.closedCount} deal thắng</div>
+                    </td>
+                    <td className="py-2.5 px-3 text-right">
+                      <div className="font-bold text-[#0094D9]">{fmt(r.openForecast)}</div>
+                      <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                        r.projPct >= 100 ? 'bg-emerald-100 text-[#00B050]' : r.projPct >= 85 ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-[#D83A3A]'
+                      }`}>
+                        DK: {fmt(r.projPct, 1)}%
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 text-right">
+                      <div className={`font-bold ${r.coverage >= 3 ? 'text-[#00B050]' : r.coverage >= 1.5 ? 'text-amber-600' : 'text-[#D83A3A]'}`}>
+                        {fmt(r.coverage, 1)}x
+                      </div>
+                      <div className={`text-[10px] font-semibold ${r.netGap > 0 ? 'text-[#D83A3A]' : 'text-[#00B050]'}`}>
+                        {r.netGap > 0 ? `Thiếu ${fmt(r.netGap)}` : 'Đủ bù'}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+    }
+
+    // ================== MÀN HÌNH ĐĂNG NHẬP ==================
+    function LoginModal({ onLogin, loading, errorMsg }) {
+      const [email, setEmail] = useState("");
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        if (email.trim()) onLogin(email.trim().toLowerCase());
+      };
+
+      return (
+        <div className="fixed inset-0 bg-[#003B7A]/90 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+            <div className="bg-gradient-to-r from-[#003B7A] to-[#0094D9] p-6 text-white">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 shadow-xs">
+                  <img src="./logo-vnpt.png" alt="VNPT" className="w-full h-full object-contain" />
+                </div>
+                <div>
+                  <div className="text-xs uppercase tracking-widest opacity-80">VNPT-IT • Ban KDGP</div>
+                  <h1 className="text-lg font-bold">War-Room Điều hành SXKD</h1>
+                </div>
+              </div>
+            </div>
+            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Email xác thực (DMPHANQUYEN)</label>
+                <input
+                  type="email" required placeholder="ten.ban@vnpt.vn"
+                  value={email} onChange={(e) => setEmail(e.target.value)}
+                  className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#0094D9]"
+                />
+              </div>
+              {errorMsg && <div className="text-xs text-[#D83A3A] bg-red-50 border border-red-200 rounded-lg p-2.5">{errorMsg}</div>}
+              <button
+                type="submit" disabled={loading}
+                className="w-full py-2.5 bg-[#0094D9] hover:bg-[#007bb5] text-white font-semibold rounded-lg text-sm transition flex items-center justify-center gap-2"
+              >
+                {loading ? <i className="fa-solid fa-spinner fa-spin"></i> : <i className="fa-solid fa-right-to-bracket"></i>}
+                Đăng nhập hệ thống
+              </button>
+              <p className="text-[11px] text-slate-400 text-center">Phân quyền tự động theo cấp L0 / CLO L1-L2-L3 / PLO từ Google Sheets Master.</p>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    // ================== ỨNG DỤNG CHÍNH ==================
+    function App() {
+      const [user, setUser] = useState(() => {
+        try { return JSON.parse(localStorage.getItem(STORAGE_KEY_USER) || "null"); } catch { return null; }
+      });
+      const [sidebarOpen, setSidebarOpen] = useState(true);
+      const cachedInit = useMemo(() => {
+        try {
+          if (!user || !user.email) return null;
+          const raw = JSON.parse(localStorage.getItem(`${STORAGE_KEY_SXKD_CACHE}_${user.email}`) || "null");
+          return raw && Array.isArray(raw.sxkd) ? raw : null;
+        } catch { return null; }
+      }, []);
+
+      const [sxkdData, setSxkdData] = useState(() => cachedInit ? cachedInit.sxkd : []);
+      const [pipeData, setPipeData] = useState(() => cachedInit ? (cachedInit.pipeline || []) : []);
+      const [updatedAt, setUpdatedAt] = useState(() => cachedInit ? (cachedInit.updatedAt || "") : "");
+      const [loading, setLoading] = useState(false);
+      const [authError, setAuthError] = useState("");
+
+      // Bộ lọc Header
+      const [fThang, setFThang] = useState("");
+      const [fTinh, setFTinh] = useState("ALL");
+      const [fNhom, setFNhom] = useState("ALL");
+      const [fLuong, setFLuong] = useState("ALL");
+      const [fPlo, setFPlo] = useState("ALL");
+
+      // Chế độ bảng Tầng 4
+      const [groupBy, setGroupBy] = useState("ma_tinh");
+      const [quickTab, setQuickTab] = useState("ALL");
+      const [search, setSearch] = useState("");
+      const [detailGroup, setDetailGroup] = useState(null);
+
+      const fetchData = async (email, forceRefresh = false) => {
+        setLoading(true);
+        setAuthError("");
+        const cacheKey = `${STORAGE_KEY_SXKD_CACHE}_${email}`;
+        try {
+          if (!GAS_API_URL) {
+            const demoUser = { authorized: true, email, name: email.split('@')[0], role: 'L0', scope: 'ALL' };
+            localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(demoUser));
+            setUser(demoUser);
+            setSxkdData(DEMO_SXKD);
+            setPipeData(DEMO_PIPELINE);
+            setUpdatedAt("Chế độ dữ liệu mẫu");
+            setLoading(false);
+            return;
+          }
+          const url = `${GAS_API_URL}?action=getSxkdData&email=${encodeURIComponent(email)}${forceRefresh ? '&refresh=1' : ''}`;
+          const res = await fetch(url);
+          const json = await res.json();
+          if (json.status !== 'success') {
+            setAuthError(json.message || 'Không có quyền truy cập');
+            setUser(null);
+            localStorage.removeItem(STORAGE_KEY_USER);
+            localStorage.removeItem(cacheKey);
+          } else {
+            localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(json.user));
+            setUser(json.user);
+            const nextSxkd = json.sxkd || [];
+            const nextPipe = json.pipeline || [];
+            const nextUpdated = json.updatedAt || '';
+            setSxkdData(nextSxkd);
+            setPipeData(nextPipe);
+            setUpdatedAt(nextUpdated);
+            try {
+              localStorage.setItem(cacheKey, JSON.stringify({ sxkd: nextSxkd, pipeline: nextPipe, updatedAt: nextUpdated }));
+            } catch (e) {}
+          }
+        } catch (err) {
+          // Nếu đã có dữ liệu cache hiển thị sẵn thì không đẩy về màn hình lỗi trắng
+          if (!sxkdData.length) setAuthError("Lỗi kết nối GAS API: " + err.message);
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      useEffect(() => {
+        if (user && user.email) fetchData(user.email, false);
+      }, []);
+
+      // Tự động tìm tháng mới nhất có dữ liệu thực hiện (dt_th_thang > 0)
+      const filterOpts = useMemo(() => {
+        const thangs = [...new Set(sxkdData.map(r => r.thang).filter(Boolean))]
+          .sort((a, b) => parseMonthOrder(b) - parseMonthOrder(a));
+
+        const actualThangs = [...new Set(
+          sxkdData.filter(r => Number(r.dt_th_thang || 0) > 0).map(r => r.thang).filter(Boolean)
+        )].sort((a, b) => parseMonthOrder(b) - parseMonthOrder(a));
+
+        return {
+          thang: thangs,
+          latestActualThang: actualThangs[0] || thangs[0] || "",
+          tinh: [...new Set([...sxkdData.map(r => r.ma_tinh), ...pipeData.map(r => r.ma_tinh)].filter(Boolean))].sort(),
+          nhom: [...new Set([...sxkdData.map(r => r.nhomspdv_code), ...pipeData.map(r => r.nhomspdv_code)].filter(Boolean))].sort(),
+          luong: [...new Set(sxkdData.map(r => r.luong_spdv).filter(Boolean))].sort(),
+          plo: [...new Set([...sxkdData.map(r => r.plo_code), ...pipeData.map(r => r.plo_code)].filter(Boolean))].sort()
+        };
+      }, [sxkdData, pipeData]);
+
+      useEffect(() => {
+        if (!fThang && filterOpts.latestActualThang) setFThang(filterOpts.latestActualThang);
+      }, [filterOpts.latestActualThang, fThang]);
+
+      const handleLogout = () => {
+        localStorage.removeItem(STORAGE_KEY_USER);
+        setUser(null);
+        setSxkdData([]);
+        setPipeData([]);
+      };
+
+      const selectedOrder = parseMonthOrder(fThang);
+      const selectedYear = parseYear(fThang);
+
+      // Tập nền SXKD: Lọc 4 chiều quản trị (giữ đủ 12 tháng để tính KH 12T)
+      const baseSxkd = useMemo(() => {
+        return sxkdData.filter(r => {
+          if (fTinh !== "ALL" && r.ma_tinh !== fTinh) return false;
+          if (fNhom !== "ALL" && r.nhomspdv_code !== fNhom) return false;
+          if (fLuong !== "ALL" && r.luong_spdv !== fLuong) return false;
+          if (fPlo !== "ALL" && r.plo_code !== fPlo) return false;
+          return true;
+        });
+      }, [sxkdData, fTinh, fNhom, fLuong, fPlo]);
+
+      // Lọc Pipeline tương ứng
+      const filteredPipe = useMemo(() => {
+        return pipeData.filter(r => {
+          if (fTinh !== "ALL" && r.ma_tinh !== fTinh) return false;
+          if (fNhom !== "ALL" && r.nhomspdv_code !== fNhom) return false;
+          if (fPlo !== "ALL" && r.plo_code !== fPlo) return false;
+          return true;
+        });
+      }, [pipeData, fTinh, fNhom, fPlo]);
+
+      // TẦNG 1: 6 KPIs toàn cục
+      const kpis = useMemo(
+        () => calcSixKpis(baseSxkd, filteredPipe, selectedOrder, selectedYear),
+        [baseSxkd, filteredPipe, selectedOrder, selectedYear]
+      );
+
+      // Hàm gom nhóm theo chiều bất kỳ
+      const buildGroupRows = (fieldKey, sortByField = 'th') => {
+        const sxMap = {}, piMap = {}, keys = new Set();
+        baseSxkd.forEach(r => {
+          const k = r[fieldKey] || '(Chưa phân loại)';
+          keys.add(k);
+          (sxMap[k] ||= []).push(r);
+        });
+        filteredPipe.forEach(p => {
+          const k = p[fieldKey] || '(Chưa phân loại)';
+          keys.add(k);
+          (piMap[k] ||= []).push(p);
+        });
+
+        const rows = [...keys].map(k => {
+          const metrics = calcSixKpis(sxMap[k] || [], piMap[k] || [], selectedOrder, selectedYear);
+          const row = { key: k, ...metrics };
+          row.scenario = classifyScenario(row);
+          return row;
+        });
+
+        if (sortByField === 'th') return rows.sort((a, b) => b.th - a.th || b.kh - a.kh);
+        return rows.sort((a, b) => b.netGap - a.netGap || b.kh - a.kh);
+      };
+
+      // Dữ liệu 34 TTP phục vụ Biểu đồ 2 (Tầng 2)
+      const ttpRows = useMemo(() => buildGroupRows('ma_tinh', 'th'), [baseSxkd, filteredPipe, selectedOrder, selectedYear]);
+
+      // TẦNG 3: Danh sách các PLO
+      const ploRows = useMemo(() => buildGroupRows('plo_code', 'th'), [baseSxkd, filteredPipe, selectedOrder, selectedYear]);
+
+      // TẦNG 4: Bảng điều hành Địa bàn / Nhóm SPDV
+      const summaryRows = useMemo(() => buildGroupRows(groupBy, 'netGap'), [baseSxkd, filteredPipe, groupBy, selectedOrder, selectedYear]);
+
+      const visibleRows = useMemo(() => {
+        return summaryRows.filter(r => {
+          if (quickTab !== "ALL" && r.scenario.code !== quickTab) return false;
+          if (search.trim() && !r.key.toLowerCase().includes(search.toLowerCase())) return false;
+          return true;
+        });
+      }, [summaryRows, quickTab, search]);
+
+      // TẦNG 2 - Biểu đồ 1: Xu hướng 12 tháng (Kế hoạch xanh dương đậm #003B7A, Thực hiện giữ nguyên #0094D9)
+      const chartTrend12MData = useMemo(() => {
+        const khArr = Array(12).fill(0);
+        const thArr = Array(12).fill(0); // Tháng chưa có thực hiện (T11, T12...) giữ = 0
+
+        baseSxkd.forEach(r => {
+          const yr = parseYear(r.thang);
+          const ord = parseMonthOrder(r.thang);
+          const m = parseInt(String(r.thang || '').split('/')[0], 10);
+
+          if (m >= 1 && m <= 12 && (!selectedYear || yr === selectedYear)) {
+            khArr[m - 1] += Number(r.dt_kh_thang || 0);
+            if (!selectedOrder || (ord > 0 && ord <= selectedOrder)) {
+              thArr[m - 1] += Number(r.dt_th_thang || 0);
+            }
+          }
+        });
+
+        return {
+          labels: Array.from({ length: 12 }, (_, i) => `T${i + 1}`),
+          datasets: [
+            { label: 'Kế hoạch tháng', data: khArr, backgroundColor: '#003B7A', borderRadius: 4 },
+            { label: 'Thực hiện tháng', data: thArr, backgroundColor: '#0094D9', borderRadius: 4 }
+          ]
+        };
+      }, [baseSxkd, selectedOrder, selectedYear]);
+
+      // TẦNG 2 - Biểu đồ 2: 34 TTP sắp xếp theo dt_thuchien giảm dần
+      const chart34TtpData = useMemo(() => {
+        const list = ttpRows.filter(r => r.key !== '(Chưa phân loại)').slice(0, 34);
+        return {
+          labels: list.map(r => r.key),
+          datasets: [
+            { label: 'TH lũy kế', data: list.map(r => r.th), backgroundColor: '#00B050', borderRadius: 3 },
+            { label: 'KH 12 tháng', data: list.map(r => r.kh), backgroundColor: '#CBD5E1', borderRadius: 3 }
+          ]
+        };
+      }, [ttpRows]);
+
+      const navItems = [
+        { id: 'p1', label: 'Tổng quan SXKD', icon: 'fa-chart-line', href: 'index.html', active: true },
+        { id: 'p2', label: 'Khung pháp lý CĐS', icon: 'fa-landmark', href: 'phaply.html' },
+        { id: 'p3', label: 'Cơ hội kinh doanh', icon: 'fa-funnel-dollar', href: 'chkd.html' },
+        { id: 'p4', label: 'Quản lý POC', icon: 'fa-flask', href: 'poc.html' },
+        { id: 'p5', label: 'Đấu thầu', icon: 'fa-gavel', href: 'dauthau.html' },
+        { id: 'p6', label: 'Hợp đồng', icon: 'fa-file-contract', href: 'hopdong.html' },
+        { id: 'p7', label: 'Triển khai', icon: 'fa-gears', href: 'po.html' },
+        { id: 'p8', label: 'Danh mục', icon: 'fa-database', href: 'danhmuc.html' }
+      ];
+
+      if (!user) return <LoginModal onLogin={fetchData} loading={loading} errorMsg={authError} />;
+
+      return (
+        // KHUNG NGOÀI: Cố định 100vh x 100vw, không cuộn toàn trang
+        <div style={{ height: '100vh', width: '100vw', overflow: 'hidden' }} className="flex bg-[#F4F7FB]">
+
+          {/* =============== SIDEBAR CỐ ĐỊNH FULL CHIỀU DỌC (LOGO & NÚT THU GỌN CŨ) =============== */}
+          <aside
+            style={{ height: '100vh', background: 'linear-gradient(180deg, #003B7A 0%, #002F63 100%)' }}
+            className={`${sidebarOpen ? 'w-52' : 'w-14'} shrink-0 text-white flex flex-col transition-all duration-200 z-30 shadow-xl select-none`}
+          >
+            {/* Logo VNPT-IT • KDGP & Nút mở rộng/thu gọn menu */}
+            <div className={`h-20 lg:h-28 px-3 flex items-center ${sidebarOpen ? 'justify-between' : 'justify-center'} border-b border-white/10 shrink-0`}>
               {sidebarOpen && (
-                <div className="flex items-center gap-2 overflow-hidden">
-                  <img src="./logo-vnpt.png" alt="VNPT" className="h-7 brightness-0 invert shrink-0"
-                    onError={(e) => { e.target.style.display = "none"; }} />
-                  <div className="truncate">
+                <div className="flex items-center gap-2.5 overflow-hidden">
+                  <VnptLogo size="sm" />
+                  <div className="leading-tight truncate">
                     <div className="text-xs font-extrabold tracking-wide">VNPT-IT • KDGP</div>
-                    <div className="text-[10px] text-sky-200 font-semibold">Executive War-Room</div>
+                    <div className="text-[10px] text-sky-200">Executive War-Room</div>
                   </div>
                 </div>
               )}
-              <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 rounded-lg hover:bg-white/10 text-white mx-auto">
-                <i className="fa-solid fa-bars text-sm"></i>
+              <button
+                onClick={() => setSidebarOpen(!sidebarOpen)}
+                title={sidebarOpen ? "Thu gọn menu" : "Mở rộng menu"}
+                className="p-1.5 rounded-lg hover:bg-white/10 text-sky-200 hover:text-white transition"
+              >
+                <i className={`fa-solid ${sidebarOpen ? 'fa-bars-staggered' : 'fa-bars'}`}></i>
               </button>
             </div>
 
+            {/* Thanh điều hướng */}
             <nav className="flex-1 py-3 px-2 space-y-1 overflow-y-auto">
               {navItems.map(item => (
-                <a key={item.href} href={item.href}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold transition ${
-                    item.active ? "bg-[#0094D9] text-white shadow-md" : "text-slate-200 hover:bg-white/10"
-                  }`}>
+                <a
+                  key={item.id} href={item.href}
+                  title={item.label}
+                  className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-semibold transition ${
+                    item.active
+                      ? 'bg-[#0094D9] text-white shadow-md'
+                      : 'text-sky-100/80 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
                   <i className={`fa-solid ${item.icon} w-4 text-center shrink-0`}></i>
                   {sidebarOpen && <span className="truncate">{item.label}</span>}
                 </a>
@@ -428,339 +620,463 @@
             </nav>
           </aside>
 
-          {/* KHỐI PHẢI: HEADER + MAIN + FOOTER */}
-          <div className="flex-1 flex flex-col min-w-0">
-            {/* KHỐI 2: HEADER GHIM CỐ ĐỊNH */}
+          {/* =============== KHUNG PHẢI: HEADER CỐ ĐỊNH + CONTENT CUỘN ĐỘC LẬP =============== */}
+          <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+            {/* HEADER STICKY CAO lg:h-28 (112px) - DROPDOWN GIỮ VIỀN XÁM CỐ ĐỊNH */}
             <header className="bg-white border-b border-slate-200 px-6 py-2.5 lg:py-0 lg:h-28 flex flex-col justify-center sticky top-0 z-10 shadow-sm shrink-0">
-              {/* Hàng 1 */}
-              <div className="flex items-center justify-between gap-4 pb-2">
-                <div className="min-w-0">
+              {/* Hàng 1: Tiêu đề bên trái • User + Email + Đăng xuất nằm ngang bên phải */}
+              <div className="flex items-center justify-between gap-4 pb-2 min-w-0">
+                <div className="min-w-0 shrink-0">
                   <div className="text-[11px] font-bold uppercase tracking-wider text-[#0094D9]">
-                    PHẦN 1 • EXECUTIVE WAR-ROOM TOÀN TRÌNH
+                    PHẦN 1 • 02_KEHOACH_SXKD & 03_PIPELINE_DUAN
                   </div>
-                  <h1 className="text-lg font-extrabold text-[#003B7A] leading-tight truncate">
-                    Tổng quan Điều hành SXKD & Phễu Cơ hội 2026
+                  <h1 className="text-lg font-extrabold text-[#003B7A] leading-tight">
+                    Tổng quan SXKD & Dự báo từ Pipeline
                   </h1>
                 </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <div className="text-right hidden sm:block">
-                    <div className="text-xs font-extrabold text-slate-800">{user.name}</div>
-                    <div className="text-[11px] font-semibold text-slate-500" title={`${user.role} • ${user.scope}`}>
+
+                <div className="flex items-center justify-end gap-3 min-w-0 flex-1">
+                  <div className="text-right min-w-0">
+                    {/* Username nằm ngang hàng với Email đăng nhập */}
+                    <div className="flex items-center justify-end gap-1.5 min-w-0 text-xs">
+                      <span className="font-extrabold text-slate-800 truncate">
+                        Quyền đăng nhập: {user.name}
+                      </span>
+                      {user.email && (
+                        <span
+                          className="text-[11px] font-semibold text-[#0094D9] bg-sky-50 border border-sky-200/80 px-1.5 py-[1px] rounded truncate max-w-[190px] shrink-0"
+                          title={user.email}
+                        >
+                          {user.email}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Vai trò & Phạm vi địa bàn (tự rút gọn bằng ... khi quá dài) */}
+                    <div
+                      className="text-[11px] text-slate-500 truncate mt-0.5"
+                      title={`${user.role} • ${user.scope}`}
+                    >
                       {user.role} • {user.scope}
                     </div>
                   </div>
-                  <button onClick={() => { localStorage.removeItem(USER_STORAGE_KEY); setUser(null); }}
-                    className="px-3 py-1.5 rounded-lg border border-red-200 bg-red-50/70 hover:bg-red-100 text-[#D83A3A] text-xs font-bold">
-                    <i className="fa-solid fa-right-from-bracket mr-1"></i>Đăng xuất
+
+                  <button
+                    onClick={handleLogout}
+                    className="px-3 py-1.5 rounded-lg border border-red-200 bg-red-50/70 hover:bg-red-100 text-[#D83A3A] text-xs font-bold flex items-center gap-1.5 transition shrink-0"
+                  >
+                    <i className="fa-solid fa-right-from-bracket"></i> Đăng xuất
                   </button>
                 </div>
               </div>
 
-              {/* Hàng 2: Bộ lọc & Nút Đồng bộ */}
-              <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <select value={filterTtp} onChange={e => { setFilterTtp(e.target.value); setPage(1); }}
-                    className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700">
-                    <option value="">Tất cả Địa bàn (34 TTP)</option>
-                    {analytics.ttpList.map(t => <option key={t.key} value={t.key}>{t.key}</option>)}
+              {/* Hàng 2: 5 Dropdown điều hướng (viền xám cố định) • Nút Đồng bộ bên phải */}
+              <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 min-w-0">
+                <div className="flex items-center gap-2 overflow-x-auto min-w-0">
+                  {/* 1. Kỳ đến - bỏ viền xanh & tắt focus ring đổi màu */}
+                  <select
+                    value={fThang}
+                    onChange={e => setFThang(e.target.value)}
+                    className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-0 focus:border-slate-300 shrink-0"
+                  >
+                    {filterOpts.thang.map(v => (
+                      <option key={v} value={v}>
+                        Kỳ: {v}{v === filterOpts.latestActualThang ? ' (Mới nhất)' : ''}
+                      </option>
+                    ))}
                   </select>
 
-                  <select value={filterPlo} onChange={e => { setFilterPlo(e.target.value); setPage(1); }}
-                    className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700">
-                    <option value="">Tất cả Product Line (PLO)</option>
-                    {analytics.ploList.map(p => <option key={p.key} value={p.key}>{p.key}</option>)}
+                  {/* 2. Địa bàn */}
+                  <select
+                    value={fTinh}
+                    onChange={e => setFTinh(e.target.value)}
+                    className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-0 focus:border-slate-300 shrink-0"
+                  >
+                    <option value="ALL">Địa bàn: Tất cả</option>
+                    {filterOpts.tinh.map(v => (
+                      <option key={v} value={v}>{v}</option>
+                    ))}
                   </select>
 
-                  <select value={filterLuong} onChange={e => setFilterLuong(e.target.value)}
-                    className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700">
-                    <option value="">Tất cả Luồng SPDV</option>
-                    <option value="A">Luồng A</option>
-                    <option value="B">Luồng B</option>
-                    <option value="C">Luồng C</option>
+                  {/* 3. Nhóm SPDV */}
+                  <select
+                    value={fNhom}
+                    onChange={e => setFNhom(e.target.value)}
+                    className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-0 focus:border-slate-300 shrink-0"
+                  >
+                    <option value="ALL">Nhóm SPDV: Tất cả</option>
+                    {filterOpts.nhom.map(v => (
+                      <option key={v} value={v}>{v}</option>
+                    ))}
                   </select>
 
-                  {hasFilter && (
-                    <button onClick={() => { setFilterTtp(""); setFilterPlo(""); setFilterLuong(""); setFilterStage(""); }}
-                      className="px-2.5 py-1.5 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 text-xs font-bold">
-                      <i className="fa-solid fa-filter-circle-xmark mr-1"></i>Xóa lọc
-                    </button>
-                  )}
+                  {/* 4. Luồng */}
+                  <select
+                    value={fLuong}
+                    onChange={e => setFLuong(e.target.value)}
+                    className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-0 focus:border-slate-300 shrink-0"
+                  >
+                    <option value="ALL">Luồng: Tất cả</option>
+                    {filterOpts.luong.map(v => (
+                      <option key={v} value={v}>{v}</option>
+                    ))}
+                  </select>
+
+                  {/* 5. PLO */}
+                  <select
+                    value={fPlo}
+                    onChange={e => setFPlo(e.target.value)}
+                    className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-0 focus:border-slate-300 shrink-0"
+                  >
+                    <option value="ALL">PLO: Tất cả</option>
+                    {filterOpts.plo.map(v => (
+                      <option key={v} value={v}>{v}</option>
+                    ))}
+                  </select>
                 </div>
 
-                <button onClick={() => fetchAllData(true)} disabled={syncing}
-                  className="px-3.5 py-1.5 bg-[#0094D9] hover:bg-[#007bb5] text-white rounded-lg text-xs font-bold flex items-center gap-1.5">
-                  <i className={`fa-solid fa-rotate ${syncing ? "fa-spin" : ""}`}></i>
-                  {syncing ? "Đang đồng bộ..." : "Đồng bộ"}
+                <button
+                  onClick={() => fetchData(user.email, true)}
+                  className="px-3.5 py-1.5 bg-[#0094D9] hover:bg-[#007bb5] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0"
+                >
+                  <i className={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`}></i> Đồng bộ
                 </button>
               </div>
             </header>
 
-            {/* KHỐI 3: NỘI DUNG CHÍNH 5 TẦNG */}
-            <main className="flex-1 p-6 space-y-5 max-w-[1600px] w-full mx-auto">
-              {/* TẦNG 1: LƯỚI THẺ KPI (6 CHỈ SỐ CỐT LÕI - ĐVT: TRIỆU ĐỒNG) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-                <div className="bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#00B050]">
-                  <div className="text-[11px] font-bold text-slate-500 uppercase">1. Hoàn thành KH SXKD</div>
-                  <div className="text-xl font-black text-[#003B7A] mt-1">{analytics.pctHt.toFixed(1)}%</div>
-                  <div className="text-[11px] text-slate-600 mt-1 font-semibold">
-                    TH: <b>{fmtTr(analytics.dtTh)}</b> / {fmtTr(analytics.dtKh)} tr
+            {/* VÙNG CONTENT CUỘN ĐỘC LẬP */}
+            <div className="flex-1 overflow-y-auto overflow-x-hidden flex flex-col">
+              <main className="flex-1 p-6 space-y-5 max-w-[1600px] w-full mx-auto">
+                {/* ================= TẦNG 1: 6 THẺ KPI TRỌNG TÂM ================= */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
+                  <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#003B7A]">
+                    <div className="text-[11px] font-bold text-slate-500 uppercase">KPI 1 • Hiệu quả HT KH</div>
+                    <div className="mt-1.5 flex items-baseline gap-1.5">
+                      <span className="text-2xl font-extrabold text-[#003B7A]">{fmt(kpis.htPct, 1)}%</span>
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">{fmt(kpis.th)} / {fmt(kpis.kh)} tr</div>
+                    <div className="w-full bg-slate-100 h-1.5 rounded-full mt-2 overflow-hidden">
+                      <div className="bg-[#0094D9] h-full" style={{ width: `${Math.min(100, kpis.htPct)}%` }}></div>
+                    </div>
+                  </div>
+
+                  <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-indigo-600">
+                    <div className="text-[11px] font-bold text-slate-500 uppercase">KPI 2 • Tổng Pipeline</div>
+                    <div className="mt-1.5 flex items-baseline gap-1">
+                      <span className="text-2xl font-extrabold text-indigo-700">{fmt(kpis.totalPipeVal)}</span>
+                      <span className="text-xs text-slate-400">tr</span>
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-1">Tổng số lượng: <b>{kpis.totalPipeCount} deal</b></div>
+                  </div>
+
+                  <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#FFC000]">
+                    <div className="text-[11px] font-bold text-slate-500 uppercase">KPI 3 • Deal Đang Mở</div>
+                    <div className="mt-1.5 flex items-baseline gap-1">
+                      <span className="text-2xl font-extrabold text-amber-600">{fmt(kpis.openBudget)}</span>
+                      <span className="text-xs text-slate-400">tr</span>
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-1">Trạng thái OPEN: <b>{kpis.openCount} deal</b></div>
+                  </div>
+
+                  <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#00B050]">
+                    <div className="text-[11px] font-bold text-slate-500 uppercase">KPI 4 • Deal Thành Công</div>
+                    <div className="mt-1.5 flex items-baseline gap-1">
+                      <span className="text-2xl font-extrabold text-[#00B050]">{fmt(kpis.closedBudget)}</span>
+                      <span className="text-xs text-slate-400">tr</span>
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-1">Trạng thái CLOSED: <b>{kpis.closedCount} deal</b></div>
+                  </div>
+
+                  <div className={`kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 ${
+                    kpis.projPct >= 100 ? 'border-l-[#00B050]' : kpis.projPct >= 85 ? 'border-l-[#0094D9]' : 'border-l-[#D83A3A]'
+                  }`}>
+                    <div className="text-[11px] font-bold text-slate-500 uppercase">KPI 5 • Dự báo & DK HT</div>
+                    <div className="mt-1.5 flex items-baseline gap-1">
+                      <span className="text-2xl font-extrabold text-[#0094D9]">{fmt(kpis.openForecast)}</span>
+                      <span className="text-xs text-slate-400">tr</span>
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-1">
+                      Dự kiến HT: <b className={kpis.projPct >= 100 ? 'text-[#00B050]' : 'text-[#D83A3A]'}>{fmt(kpis.projPct, 1)}%</b>
+                    </div>
+                  </div>
+
+                  <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#D83A3A]">
+                    <div className="text-[11px] font-bold text-slate-500 uppercase">KPI 6 • Phủ Phễu & Net Gap</div>
+                    <div className="mt-1.5 flex items-baseline gap-2">
+                      <span className={`text-2xl font-extrabold ${kpis.coverage >= 3 ? 'text-[#00B050]' : kpis.coverage >= 1.5 ? 'text-amber-600' : 'text-[#D83A3A]'}`}>
+                        {fmt(kpis.coverage, 1)}x
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[#D83A3A] font-semibold mt-1">Net Gap: {fmt(kpis.netGap)} tr</div>
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#0094D9]">
-                  <div className="text-[11px] font-bold text-slate-500 uppercase">2. Khai thác Nhiệm vụ CĐS</div>
-                  <div className="text-xl font-black text-[#003B7A] mt-1">
-                    {analytics.nvuChuyenHoa} / {analytics.tongNvu}
+                {/* ================= TẦNG 2: 2 BIỂU ĐỒ PHÂN TÍCH ================= */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                  <div className="lg:col-span-5">
+                    <ChartBox
+                      id="chartTrend12M"
+                      title={`Xu hướng Doanh thu 12 tháng ${selectedYear ? `(${selectedYear})` : ''} (trVND)`}
+                      subtitle={`Kế hoạch đủ 12 tháng vs Thực hiện đến ${fThang || 'kỳ mới nhất'} (tháng chưa có TH = 0)`}
+                      type="bar"
+                      heightClass="h-72"
+                      data={chartTrend12MData}
+                      options={{
+                        responsive: true, maintainAspectRatio: false,
+                        plugins: { legend: { position: 'top' } },
+                        scales: { y: { beginAtZero: true } }
+                      }}
+                    />
                   </div>
-                  <div className="text-[11px] text-slate-600 mt-1 font-semibold">
-                    Tỉ lệ chuyển hóa: <b>{analytics.tongNvu ? ((analytics.nvuChuyenHoa / analytics.tongNvu) * 100).toFixed(1) : 0}%</b>
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#D83A3A]">
-                  <div className="text-[11px] font-bold text-slate-500 uppercase">3. Tổn thất Thị phần</div>
-                  <div className="text-xl font-black text-[#D83A3A] mt-1">{analytics.nvuDoiThu} NV</div>
-                  <div className="text-[11px] text-slate-600 mt-1 font-semibold">Đối thủ đã triển khai</div>
-                </div>
-
-                <div className="bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#003B7A]">
-                  <div className="text-[11px] font-bold text-slate-500 uppercase">4. Phễu Thượng nguồn</div>
-                  <div className="text-xl font-black text-[#003B7A] mt-1">{fmtTr(analytics.quyMoThuongNguon)} tr</div>
-                  <div className="text-[11px] text-slate-600 mt-1 font-semibold">Ngân sách từ Đề án CĐS</div>
-                </div>
-
-                <div className="bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#00B050]">
-                  <div className="text-[11px] font-bold text-slate-500 uppercase">5. Chất lượng Đóng Deal</div>
-                  <div className="text-xl font-black text-[#00B050] mt-1">{analytics.winRate.toFixed(1)}%</div>
-                  <div className="text-[11px] text-slate-600 mt-1 font-semibold">Win-rate toàn trình</div>
-                </div>
-
-                <div className="bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#FFC000]">
-                  <div className="text-[11px] font-bold text-slate-500 uppercase">6. Dự báo Khả thi</div>
-                  <div className="text-xl font-black text-[#003B7A] mt-1">{fmtTr(analytics.weightedForecast)} tr</div>
-                  <div className="text-[11px] text-slate-600 mt-1 font-semibold">
-                    Phễu mở: <b>{fmtTr(analytics.pipeOpenVal)}</b> tr
-                  </div>
-                </div>
-              </div>
-
-              {/* TẦNG 2: DẢI MŨI TÊN TIẾN TRÌNH PIPELINE */}
-              <div className="bg-white rounded-xl border border-slate-200 p-4">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="text-xs font-extrabold text-[#003B7A] uppercase">
-                    <i className="fa-solid fa-diagram-project mr-1.5 text-[#0094D9]"></i>
-                    Tiến trình Phễu Cơ hội Kinh doanh (Bấm bước để lọc)
-                  </div>
-                  <button onClick={() => setRibbonExpanded(!ribbonExpanded)}
-                    className="text-xs font-bold text-[#0094D9] hover:underline">
-                    {ribbonExpanded ? "Thu gọn" : "Mở rộng"}
-                  </button>
-                </div>
-
-                <div className={`grid grid-flow-col gap-1 ${ribbonExpanded ? "overflow-x-auto auto-cols-[150px]" : "overflow-x-hidden lg:auto-cols-[calc((100%-28px)/8)]"}`}>
-                  {analytics.stages.map(st => {
-                    const active = filterStage === st.id;
-                    return (
-                      <button key={st.id} onClick={() => { setFilterStage(active ? "" : st.id); setPage(1); }}
-                        className={`p-2.5 rounded-lg border text-left transition flex flex-col justify-between ${
-                          active ? "bg-[#003B7A] text-white border-[#003B7A]" : "bg-slate-50 hover:bg-sky-50 border-slate-200 text-slate-800"
-                        }`}>
-                        <div className="text-[9.5px] font-bold leading-tight line-clamp-2">{st.label}</div>
-                        <div className={`text-base font-black mt-1.5 ${active ? "text-[#FFC000]" : "text-[#0094D9]"}`}>
-                          {st.count}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* TẦNG 3: BIỂU ĐỒ PHÂN TÍCH */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="bg-white rounded-xl border border-slate-200 p-4">
-                  <div className="text-xs font-extrabold text-[#003B7A] mb-3">Top 10 Địa bàn (TTP): Doanh thu TH vs Phễu Pipeline (tr)</div>
-                  <ChartBox type="bar" data={chartTtpData} />
-                </div>
-                <div className="bg-white rounded-xl border border-slate-200 p-4">
-                  <div className="text-xs font-extrabold text-[#003B7A] mb-3">Cơ cấu Quy mô Phễu theo Product Line (PLO - tr)</div>
-                  <ChartBox type="doughnut" data={chartPloData} options={{ plugins: { legend: { position: "right" } } }} />
-                </div>
-              </div>
-
-              {/* TẦNG 4: BẢNG TỔNG HỢP NHANH */}
-              <div className="bg-white rounded-xl border border-slate-200 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                  <div className="flex items-center gap-2">
-                    <button onClick={() => setSummaryTab("TTP")}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-extrabold ${summaryTab === "TTP" ? "bg-[#003B7A] text-white" : "bg-slate-100 text-slate-600"}`}>
-                      Theo Địa bàn (TTP)
-                    </button>
-                    <button onClick={() => setSummaryTab("PLO")}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-extrabold ${summaryTab === "PLO" ? "bg-[#003B7A] text-white" : "bg-slate-100 text-slate-600"}`}>
-                      Theo Product Line (PLO)
-                    </button>
+                  <div className="lg:col-span-7">
+                    <ChartBox
+                      id="chart34Ttp"
+                      title="Xếp hạng 34 TTP theo Doanh thu Thực hiện giảm dần"
+                      subtitle={`Lũy kế thực hiện đến ${fThang || 'kỳ mới nhất'} đối chiếu KH 12 tháng`}
+                      type="bar"
+                      heightClass="h-72"
+                      data={chart34TtpData}
+                      options={{
+                        responsive: true, maintainAspectRatio: false,
+                        plugins: { legend: { position: 'top' } },
+                        scales: {
+                          x: { ticks: { autoSkip: false, maxRotation: 60, minRotation: 45, font: { size: 10 } } },
+                          y: { beginAtZero: true }
+                        }
+                      }}
+                    />
                   </div>
                 </div>
 
-                <div className="overflow-x-auto max-h-64">
-                  <table className="w-full text-xs text-left border-collapse">
-                    <thead className="bg-slate-50 text-slate-600 font-extrabold sticky top-0">
-                      <tr>
-                        <th className="p-2.5 border-b">{summaryTab === "TTP" ? "Mã Địa bàn" : "Mã PLO"}</th>
-                        <th className="p-2.5 border-b text-right">KH Lũy kế (tr)</th>
-                        <th className="p-2.5 border-b text-right">TH Lũy kế (tr)</th>
-                        <th className="p-2.5 border-b text-right">Phễu Pipeline (tr)</th>
-                        <th className="p-2.5 border-b text-center">Deal Mở</th>
-                        <th className="p-2.5 border-b text-center">Cảnh báo Đỏ</th>
-                        <th className="p-2.5 border-b text-center">Thao tác</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {(summaryTab === "TTP" ? analytics.ttpList : analytics.ploList).map(row => (
-                        <tr key={row.key} className="hover:bg-sky-50/50">
-                          <td className="p-2.5 font-extrabold text-[#003B7A]">{row.key}</td>
-                          <td className="p-2.5 text-right font-semibold">{fmtTr(row.kh)}</td>
-                          <td className="p-2.5 text-right font-bold text-[#00B050]">{fmtTr(row.th)}</td>
-                          <td className="p-2.5 text-right font-bold text-[#0094D9]">{fmtTr(row.pipe)}</td>
-                          <td className="p-2.5 text-center font-bold">{row.openCount}</td>
-                          <td className="p-2.5 text-center">
-                            {row.redCount > 0 ? <span className="px-2 py-0.5 rounded-full bg-red-100 text-[#D83A3A] font-extrabold">{row.redCount}</span> : "-"}
-                          </td>
-                          <td className="p-2.5 text-center">
-                            <button onClick={() => { summaryTab === "TTP" ? setFilterTtp(row.key) : setFilterPlo(row.key); setPage(1); }}
-                              className="px-2.5 py-1 rounded bg-sky-50 hover:bg-[#0094D9] hover:text-white text-[#0094D9] font-bold">
-                              Soi chi tiết
-                            </button>
-                          </td>
+                {/* ================= TẦNG 3: DANH SÁCH PLO VỚI ĐỦ 6 KPIs ================= */}
+                <SixKpiTable
+                  title="Danh sách PLO theo đủ 6 KPIs điều hành"
+                  subtitle="Tổng hợp theo plo_code • Click vào dòng để xem Top Deal gánh Forecast"
+                  colLabel="Mã PLO"
+                  rows={ploRows}
+                  searchPlaceholder="Tìm mã PLO..."
+                  onInspect={setDetailGroup}
+                />
+
+                {/* ================= TẦNG 4: BẢNG ĐIỀU HÀNH ĐỊA BÀN / NHÓM SPDV & TOP DEAL ================= */}
+                <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                  <div className="p-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="inline-flex rounded-lg bg-slate-100 p-1">
+                        <button
+                          onClick={() => setGroupBy("ma_tinh")}
+                          className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${
+                            groupBy === "ma_tinh" ? "bg-[#003B7A] text-white" : "text-slate-600 hover:text-slate-900"
+                          }`}
+                        >
+                          Theo Địa bàn
+                        </button>
+                        <button
+                          onClick={() => setGroupBy("nhomspdv_code")}
+                          className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${
+                            groupBy === "nhomspdv_code" ? "bg-[#003B7A] text-white" : "text-slate-600 hover:text-slate-900"
+                          }`}
+                        >
+                          Theo Nhóm SPDV
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1">
+                        {[
+                          { id: 'ALL', label: `Tất cả (${summaryRows.length})` },
+                          { id: 'THIEU_PHEU', label: '🔴 Thiếu phễu' },
+                          { id: 'NGHEN_CHOT', label: '🟡 Nghẽn chốt Deal' },
+                          { id: 'SAFE', label: '🟢 Về đích an toàn' }
+                        ].map(t => (
+                          <button
+                            key={t.id} onClick={() => setQuickTab(t.id)}
+                            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition ${
+                              quickTab === t.id ? 'bg-[#0094D9] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                            }`}
+                          >
+                            {t.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="relative w-full lg:w-64">
+                      <i className="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                      <input
+                        type="text" value={search} onChange={e => setSearch(e.target.value)}
+                        placeholder="Tìm mã tỉnh / nhóm SPDV..."
+                        className="w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-[#0094D9]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-slate-50 text-[#003B7A] uppercase text-[11px] border-b border-slate-200">
+                          <th className="py-3 px-3 font-bold">{groupBy === 'ma_tinh' ? 'Địa bàn' : 'Nhóm SPDV'}</th>
+                          <th className="py-3 px-3 font-bold text-right">KH 12T</th>
+                          <th className="py-3 px-3 font-bold text-right">TH Lũy kế (% HT)</th>
+                          <th className="py-3 px-3 font-bold text-right">Gap cần bù</th>
+                          <th className="py-3 px-3 font-bold text-right">Deal Mở (OPEN)</th>
+                          <th className="py-3 px-3 font-bold text-right">Deal Đóng (CLOSED)</th>
+                          <th className="py-3 px-3 font-bold text-right">Dự báo OPEN</th>
+                          <th className="py-3 px-3 font-bold text-right">Dự kiến HT (%)</th>
+                          <th className="py-3 px-3 font-bold text-right">Net Gap / Phủ phễu</th>
+                          <th className="py-3 px-3 font-bold">Kịch bản Chỉ đạo</th>
+                          <th className="py-3 px-3 font-bold text-center">Soi Deal</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* TẦNG 5: BẢNG CHI TIẾT ĐIỀU HÀNH */}
-              <div className="bg-white rounded-xl border border-slate-200 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {[
-                      { id: "ALL", label: "Tất cả" },
-                      { id: "RED", label: "Cảnh báo đỏ (>14 ngày)" },
-                      { id: "OPEN", label: "Đang mở (OPEN)" },
-                      { id: "CLOSED", label: "Đã chốt (CLOSED)" }
-                    ].map(t => (
-                      <button key={t.id} onClick={() => { setQuickTab(t.id); setPage(1); }}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold ${quickTab === t.id ? "bg-[#0094D9] text-white" : "bg-slate-100 text-slate-600"}`}>
-                        {t.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <input type="text" value={searchTxt} onChange={e => { setSearchTxt(e.target.value); setPage(1); }}
-                    placeholder="Tìm Mã CHKD, tên dự án, khách hàng..."
-                    className="text-xs border border-slate-300 rounded-lg px-3 py-1.5 w-64 font-semibold" />
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs text-left border-collapse">
-                    <thead className="bg-slate-50 text-slate-600 font-extrabold">
-                      <tr>
-                        <th className="p-2.5 border-b">Địa bàn</th>
-                        <th className="p-2.5 border-b">Mã CHKD</th>
-                        <th className="p-2.5 border-b">Tên Dự án / Khách hàng</th>
-                        <th className="p-2.5 border-b">PLO</th>
-                        <th className="p-2.5 border-b">Bước hiện tại</th>
-                        <th className="p-2.5 border-b text-right">DT Dự báo (tr)</th>
-                        <th className="p-2.5 border-b text-center">Ngâm (ngày)</th>
-                        <th className="p-2.5 border-b text-center">Chỉ đạo</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {pagedDeals.map(d => (
-                        <tr key={d.ma_chkd} onClick={() => { setSelectedDeal(d); setChiDaoInput(d.chidao_lanhdao || ""); }}
-                          className="hover:bg-sky-50 cursor-pointer">
-                          <td className="p-2.5 font-extrabold text-[#003B7A]">{d.ma_tinh}</td>
-                          <td className="p-2.5 font-mono font-bold text-slate-700">{d.ma_chkd}</td>
-                          <td className="p-2.5">
-                            <div className="font-bold text-slate-800 line-clamp-1">{d.ten_duan}</div>
-                            <div className="text-[11px] text-slate-500">{d.ten_khachhang}</div>
-                          </td>
-                          <td className="p-2.5 font-bold">{d.plo_code}</td>
-                          <td className="p-2.5">
-                            <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                              normKey(d.trang_thai) === "CLOSED" ? "bg-emerald-100 text-[#00B050]" :
-                              d.isRed ? "bg-red-100 text-[#D83A3A]" : "bg-amber-100 text-amber-800"
-                            }`}>
-                              {d.trangthai_pipeline || d.pipeline_ID}
-                            </span>
-                          </td>
-                          <td className="p-2.5 text-right font-extrabold text-[#003B7A]">{fmtTr(d.doanhthu_dubao || d.ngansach_duan)}</td>
-                          <td className={`p-2.5 text-center font-extrabold ${d.isRed ? "text-[#D83A3A]" : "text-slate-600"}`}>
-                            {d.songay_trangthai || 0}
-                          </td>
-                          <td className="p-2.5 text-center">
-                            {d.chidao_lanhdao ? <i className="fa-solid fa-comment-dots text-[#0094D9]" title={d.chidao_lanhdao}></i> : "-"}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                {/* Phân trang */}
-                <div className="flex items-center justify-between mt-3 pt-3 border-t border-slate-100 text-xs font-bold text-slate-600">
-                  <div>Hiển thị {pagedDeals.length} / {analytics.filteredDeals.length} bản ghi</div>
-                  <div className="flex items-center gap-2">
-                    <button disabled={page <= 1} onClick={() => setPage(p => p - 1)} className="px-2.5 py-1 rounded border disabled:opacity-40">Trước</button>
-                    <span>Trang {page} / {totalPages}</span>
-                    <button disabled={page >= totalPages} onClick={() => setPage(p => p + 1)} className="px-2.5 py-1 rounded border disabled:opacity-40">Sau</button>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {visibleRows.length === 0 ? (
+                          <tr><td colSpan="11" className="py-8 text-center text-slate-400">Không có dữ liệu phù hợp bộ lọc.</td></tr>
+                        ) : visibleRows.map(r => (
+                          <tr key={r.key} className="hover:bg-sky-50/40 transition">
+                            <td className="py-3 px-3 font-extrabold text-[#003B7A]">{r.key}</td>
+                            <td className="py-3 px-3 text-right font-semibold">{fmt(r.kh)}</td>
+                            <td className="py-3 px-3 text-right">
+                              <div className="font-bold text-slate-800">{fmt(r.th)}</div>
+                              <div className="text-[10px] text-slate-500">{fmt(r.htPct, 1)}%</div>
+                            </td>
+                            <td className="py-3 px-3 text-right font-bold text-[#D83A3A]">{fmt(r.gap)}</td>
+                            <td className="py-3 px-3 text-right">
+                              <div className="font-bold text-amber-600">{fmt(r.openBudget)}</div>
+                              <div className="text-[10px] text-slate-500">{r.openCount} deal</div>
+                            </td>
+                            <td className="py-3 px-3 text-right">
+                              <div className="font-bold text-[#00B050]">{fmt(r.closedBudget)}</div>
+                              <div className="text-[10px] text-slate-500">{r.closedCount} deal</div>
+                            </td>
+                            <td className="py-3 px-3 text-right">
+                              <div className="font-bold text-[#0094D9]">{fmt(r.openForecast)}</div>
+                            </td>
+                            <td className="py-3 px-3 text-right">
+                              <span className={`px-2 py-0.5 rounded-full font-bold text-[11px] ${
+                                r.projPct >= 100 ? 'bg-emerald-100 text-[#00B050]' : r.projPct >= 85 ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-[#D83A3A]'
+                              }`}>
+                                {fmt(r.projPct, 1)}%
+                              </span>
+                            </td>
+                            <td className="py-3 px-3 text-right">
+                              <div className={`font-bold ${r.netGap > 0 ? 'text-[#D83A3A]' : 'text-[#00B050]'}`}>
+                                {r.netGap > 0 ? `-${fmt(r.netGap)}` : 'Đủ bù'}
+                              </div>
+                              <div className="text-[10px] text-slate-500">Coverage: {fmt(r.coverage, 1)}x</div>
+                            </td>
+                            <td className="py-3 px-3">
+                              <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-bold ${
+                                r.scenario.color === 'red' ? 'bg-red-100 text-[#D83A3A]' :
+                                r.scenario.color === 'yellow' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-[#00B050]'
+                              }`}>
+                                {r.scenario.label}
+                              </span>
+                            </td>
+                            <td className="py-3 px-3 text-center">
+                              <button
+                                onClick={() => setDetailGroup(r)}
+                                className="px-2.5 py-1.5 bg-[#0094D9]/10 hover:bg-[#0094D9] text-[#0094D9] hover:text-white rounded-lg font-semibold transition"
+                              >
+                                Chi tiết
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 </div>
-              </div>
-            </main>
+              </main>
 
-            {/* KHỐI 4: FOOTER */}
-            <footer className="bg-white border-t border-slate-200 px-6 py-3 text-[11px] text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-2">
-              <div>© 2026 VNPT-IT | Ban KDGP - TTĐHKD • Hệ thống Điều hành SXKD & Quản trị Dữ liệu (Fullstack Sheets → GitHub)</div>
-              <div className="font-bold text-slate-700">Đồng bộ dữ liệu: {rawData.updatedAt}</div>
-            </footer>
+              <footer className="bg-white border-t border-slate-200 px-6 py-3 text-[11px] text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-2 shrink-0">
+                <div>© 2026 <b>VNPT-IT | Ban KDGP - TTĐHKD</b> • Hệ thống Điều hành SXKD & Quản trị Dữ liệu (Fullstack Sheets → GitHub)</div>
+                <div>Đồng bộ dữ liệu: <b className="text-[#003B7A]">{updatedAt}</b></div>
+              </footer>
+            </div>
           </div>
 
-          {/* MODAL CHI TIẾT & CHỈ ĐẠO LÃNH ĐẠO */}
-          {selectedDeal && (
-            <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center z-50 p-4">
-              <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-xl w-full p-6">
-                <div className="flex justify-between items-start mb-4">
+          {/* =============== MODAL SOI TOP DEAL GÁNH FORECAST (75% MÀN HÌNH) =============== */}
+          {detailGroup && (
+            <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+              {/* Khung popup chiếm 75% chiều rộng & 75% chiều cao viewport */}
+              <div className="bg-white rounded-2xl shadow-2xl w-[75vw] h-[85vh] flex flex-col overflow-hidden">
+                
+                {/* Header cố định phía trên */}
+                <div className="bg-[#003B7A] text-white px-6 py-4 flex justify-between items-center shrink-0">
                   <div>
-                    <div className="text-[11px] font-bold text-[#0094D9]">{selectedDeal.ma_tinh} • {selectedDeal.ma_chkd}</div>
-                    <h3 className="text-base font-extrabold text-[#003B7A]">{selectedDeal.ten_duan}</h3>
+                    <div className="text-[11px] uppercase text-sky-300">Kỳ đến {fThang}</div>
+                    <h2 className="text-base font-bold">{detailGroup.key} — {detailGroup.scenario.label}</h2>
                   </div>
-                  <button onClick={() => setSelectedDeal(null)} className="text-slate-400 hover:text-slate-700">
+                  <button onClick={() => setDetailGroup(null)} className="text-white/70 hover:text-white p-1">
                     <i className="fa-solid fa-xmark text-lg"></i>
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 p-3.5 rounded-xl mb-4">
-                  <div><span className="text-slate-500">Khách hàng:</span> <b>{selectedDeal.ten_khachhang}</b></div>
-                  <div><span className="text-slate-500">Product Line:</span> <b>{selectedDeal.plo_code}</b></div>
-                  <div><span className="text-slate-500">Doanh thu dự báo:</span> <b className="text-[#00B050]">{fmtTr(selectedDeal.doanhthu_dubao)} tr</b></div>
-                  <div><span className="text-slate-500">Tỉ lệ thắng:</span> <b>{selectedDeal.tile_thang}%</b></div>
+                {/* Vùng nội dung tự giãn (flex-1) và cuộn độc lập */}
+                <div className="flex-1 p-6 space-y-4 overflow-y-auto text-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                    <div><span className="text-slate-400">TH LK / KH 12T:</span><b className="block text-sm text-[#003B7A] mt-0.5">{fmt(detailGroup.th)} / {fmt(detailGroup.kh)} tr</b></div>
+                    <div><span className="text-slate-400">Gap cần bù:</span><b className="block text-sm text-[#D83A3A] mt-0.5">{fmt(detailGroup.gap)} tr</b></div>
+                    <div><span className="text-slate-400">Dự báo OPEN:</span><b className="block text-sm text-[#0094D9] mt-0.5">{fmt(detailGroup.openForecast)} tr ({detailGroup.openCount} deal)</b></div>
+                    <div><span className="text-slate-400">Dự kiến HT / Net Gap:</span><b className="block text-sm mt-0.5">{fmt(detailGroup.projPct, 1)}% • Thiếu {fmt(detailGroup.netGap)} tr</b></div>
+                  </div>
+
+                  <div className={`p-3.5 rounded-xl border ${
+                    detailGroup.scenario.color === 'red' ? 'bg-red-50 border-red-200 text-red-900' :
+                    detailGroup.scenario.color === 'yellow' ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  }`}>
+                    <div className="font-bold mb-0.5"><i className="fa-solid fa-bullseye mr-1.5"></i>Đề xuất Chỉ đạo điều hành:</div>
+                    <div>{detailGroup.scenario.advice}</div>
+                  </div>
+
+                  <div>
+                    <div className="font-bold text-[#003B7A] mb-2 uppercase text-[11px]">
+                      Danh sách CHKD đang mở (OPEN) gánh Dự báo ({detailGroup.openDeals.length} cơ hội)
+                    </div>
+                    {detailGroup.openDeals.length === 0 ? (
+                      <div className="p-6 bg-slate-50 rounded-lg text-center text-slate-400">Chưa có cơ hội OPEN nào trong 03_PIPELINE_DUAN.</div>
+                    ) : (
+                      <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table className="w-full text-left border-collapse text-xs">
+                          <thead>
+                            <tr className="bg-slate-50 text-[#003B7A] border-b border-slate-200">
+                              <th className="py-2.5 px-3">Mã CHKD / Dự án</th>
+                              <th className="py-2.5 px-3">Giai đoạn / Ngâm</th>
+                              <th className="py-2.5 px-3 text-right">Ngân sách</th>
+                              <th className="py-2.5 px-3 text-right">Win%</th>
+                              <th className="py-2.5 px-3 text-right">Dự báo</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {detailGroup.openDeals.map((d, i) => (
+                              <tr key={d.ma_chkd || i} className="hover:bg-sky-50/40">
+                                <td className="py-2.5 px-3">
+                                  <div className="font-bold text-slate-800">{d.ma_chkd}</div>
+                                  <div className="text-slate-600">{d.ten_duan}</div>
+                                  <div className="text-[11px] text-slate-400">{d.ten_khachhang} • Dự kiến chốt: {d.thang || d.ngay_dukienchot || '—'}</div>
+                                </td>
+                                <td className="py-2.5 px-3">
+                                  <div>{d.trangthai_pipeline || '—'}</div>
+                                  {Number(d.songay_trangthai) > 30 && (
+                                    <span className="inline-block mt-1 px-1.5 py-0.5 bg-red-100 text-[#D83A3A] rounded font-bold text-[10px]">
+                                      Ngâm {d.songay_trangthai} ngày
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-2.5 px-3 text-right font-medium">{fmt(d.ngansach_duan)}</td>
+                                <td className="py-2.5 px-3 text-right">{fmt(d.tile_thang)}%</td>
+                                <td className="py-2.5 px-3 text-right font-bold text-[#0094D9]">{fmt(calcDealForecast(d))}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                <label className="block text-xs font-extrabold text-[#003B7A] mb-1.5">Chỉ đạo của Lãnh đạo</label>
-                <textarea rows="3" value={chiDaoInput} onChange={e => setChiDaoInput(e.target.value)}
-                  readOnly={!canEditChiDao}
-                  placeholder={canEditChiDao ? "Nhập nội dung chỉ đạo..." : "Chế độ chỉ đọc"}
-                  className={`w-full border rounded-lg p-2.5 text-xs font-semibold ${canEditChiDao ? "border-slate-300 bg-white" : "border-slate-200 bg-slate-100 text-slate-600"}`} />
-
-                <div className="flex justify-end gap-2 mt-4">
-                  <button onClick={() => setSelectedDeal(null)} className="px-4 py-2 rounded-lg border text-xs font-bold">Đóng</button>
-                  {canEditChiDao && (
-                    <button onClick={handleSaveChiDao} disabled={savingChiDao}
-                      className="px-4 py-2 rounded-lg bg-[#003B7A] hover:bg-[#0094D9] text-white text-xs font-bold">
-                      {savingChiDao ? "Đang lưu..." : "Lưu chỉ đạo"}
-                    </button>
-                  )}
+                {/* Footer cố định phía dưới */}
+                <div className="px-6 py-3 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
+                  <button onClick={() => setDetailGroup(null)} className="px-5 py-2 rounded-lg text-xs font-semibold bg-[#003B7A] text-white hover:bg-[#002855]">Đóng</button>
                 </div>
               </div>
             </div>
@@ -769,9 +1085,8 @@
       );
     }
 
-    ReactDOM.createRoot(document.getElementById("root")).render(
-      <ErrorBoundary><App /></ErrorBoundary>
-    );
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
   </script>
 </body>
 </html>
+
