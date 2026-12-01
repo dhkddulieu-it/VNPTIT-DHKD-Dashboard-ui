@@ -85,34 +85,34 @@
     // Kiểm tra nhiệm vụ đã chuyển hóa sang CHKD (KPI 2)
     function isConvertedToChkd(nv) {
       const link = String(nv.ma_chkd_link || '').trim();
-      const st = String(nv.trang_thai_khai_thac || '').toLowerCase();
+      const st = String(nv.trangthai_khaithac || '').toLowerCase();
       return Boolean(link) || st.includes('chkd') || st.includes('chuyển hóa');
     }
 
     // Kiểm tra nhiệm vụ bị đối thủ cạnh tranh chiếm lĩnh / bám sát (KPI 3)
     function isCompetitorThreat(nv) {
-      const comp = String(nv.doi_thu_canh_tranh || '').trim();
-      const st = String(nv.trang_thai_khai_thac || '').toLowerCase();
+      const comp = String(nv.doithu_canhtranh || '').trim();
+      const st = String(nv.trangthai_khaithac || '').toLowerCase();
       return Boolean(comp) || st.includes('đối thủ');
     }
 
     // Kiểm tra nhiệm vụ VNPT đang bám sát
     function isVnptPursuing(nv) {
       if (isConvertedToChkd(nv) || isCompetitorThreat(nv)) return false;
-      const st = String(nv.trang_thai_khai_thac || '').toLowerCase();
-      return st.includes('vnpt') || st.includes('đang bám') || st.includes('tiếp cận') || Boolean(String(nv.clo_pic || '').trim());
+      const st = String(nv.trangthai_khaithac || '').toLowerCase();
+      return st.includes('vnpt') || st.includes('đang tư vấn') || st.includes('xúc tiến') || Boolean(String(nv.clo_pic || '').trim());
     }
 
     // Kiểm tra nhiệm vụ đã có vốn / bố trí vốn
     function hasBudgetAllocated(nv) {
-      const v = String(nv.tinh_trang_von || '').toLowerCase();
-      return v.includes('đã bố trí') || v.includes('có vốn') || v.includes('sẵn sàng') || v.includes('đã duyệt');
+      const v = String(nv.tinhtrang_von || '').toLowerCase();
+      return v.includes('đã được cấp') || v.includes('có vốn') || v.includes('đã duyệt');
     }
 
     function getAlertLevel(row) {
       if (row.mucdo_canhbao) return row.mucdo_canhbao;
       if (isCompetitorThreat(row) || Number(row.sl_loi_dq || 0) > 0 || (row.dexuat_chidao && !row.chidao_lanhdao)) return "Đỏ";
-      if (!isConvertedToChkd(row) && Number(row.kinh_phi_du_kien || 0) >= 20000) return "Vàng";
+      if (!isConvertedToChkd(row) && Number(row.kinhphi_dukien || 0) >= 20000) return "Vàng";
       return "Xanh";
     }
 
@@ -205,7 +205,7 @@
       });
       const [sidebarOpen, setSidebarOpen] = useState(true);
       const [phapLyList, setPhapLyList] = useState([]);   // 00_PHAPLY_CDS
-      const [nhiemVuList, setNhiemVuList] = useState([]); // 01_PHAPLY_NHIEMVU
+      const [nhiemVuList, setNhiemVuList] = useState([]); // 01_PHAPLY_NVU
       const [updatedAt, setUpdatedAt] = useState("");
       const [loading, setLoading] = useState(false);
       const [authError, setAuthError] = useState("");
