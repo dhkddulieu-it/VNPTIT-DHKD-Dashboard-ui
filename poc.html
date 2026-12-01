@@ -12,6 +12,8 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://script.google.com" />
+  <link rel="preconnect" href="https://script.googleusercontent.com" />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root { --vnpt-navy: #003B7A; --vnpt-blue: #0094D9; --vnpt-green: #00B050; --vnpt-yellow: #FFC000; --vnpt-red: #D83A3A; }
@@ -37,6 +39,33 @@
     // Thay URL Web App GAS thật vào đây. Để trống sẽ tự chạy dữ liệu mẫu từ dòng 6-7 của bạn.
     const GAS_API_URL = "https://script.google.com/macros/s/AKfycby6E6r6KhZ54J6by2s1PF8MqtOSJu74GcyqO4GsFnSwWd-GmDScZFrS5Brq0IwXlO1N/exec";
     const STORAGE_KEY_USER = "vnpt_dhkd_user_v1";
+    const STORAGE_KEY_POC_CACHE = "vnpt_dhkd_poc_cache_v1";
+
+    class ErrorBoundary extends React.Component {
+      constructor(props) {
+        super(props);
+        this.state = { hasError: false, message: "" };
+      }
+      static getDerivedStateFromError(error) {
+        return { hasError: true, message: error?.message || String(error) };
+      }
+      render() {
+        if (this.state.hasError) {
+          return (
+            <div className="min-h-screen flex items-center justify-center p-6 bg-slate-100">
+              <div className="bg-white border border-red-200 rounded-xl p-6 max-w-lg w-full shadow-lg">
+                <h2 className="text-base font-extrabold text-[#D83A3A] mb-2">Lỗi hiển thị giao diện Quản lý POC</h2>
+                <pre className="text-xs bg-red-50 text-red-900 p-3 rounded-lg overflow-x-auto">{this.state.message}</pre>
+                <button onClick={() => window.location.reload()} className="mt-4 px-4 py-2 bg-[#003B7A] text-white text-xs font-bold rounded-lg">
+                  Tải lại trang
+                </button>
+              </div>
+            </div>
+          );
+        }
+        return this.props.children;
+      }
+    }
 
     function VnptLogo({ size = "sm" }) {
       // Tăng kích thước trực tiếp cho thẻ img (bỏ padding/khung bọc)
@@ -209,8 +238,16 @@
         try { return JSON.parse(localStorage.getItem(STORAGE_KEY_USER) || "null"); } catch { return null; }
       });
       const [sidebarOpen, setSidebarOpen] = useState(true);
-      const [rawData, setRawData] = useState([]);
-      const [updatedAt, setUpdatedAt] = useState("Chế độ dữ liệu mẫu");
+      const cachedInit = useMemo(() => {
+        try {
+          if (!user || !user.email) return null;
+          const raw = JSON.parse(localStorage.getItem(`${STORAGE_KEY_POC_CACHE}_${user.email}`) || "null");
+          return raw && Array.isArray(raw.data) ? raw : null;
+        } catch { return null; }
+      }, []);
+
+      const [rawData, setRawData] = useState(() => cachedInit ? cachedInit.data : []);
+      const [updatedAt, setUpdatedAt] = useState(() => cachedInit ? (cachedInit.updatedAt || "") : "Chế độ dữ liệu mẫu");
       const [loading, setLoading] = useState(false);
       const [authError, setAuthError] = useState("");
 
@@ -228,9 +265,10 @@
       const [chiDaoInput, setChiDaoInput] = useState("");
       const [savingChiDao, setSavingChiDao] = useState(false);
 
-      const fetchData = async (email) => {
+      const fetchData = async (email, forceRefresh = false) => {
         setLoading(true);
         setAuthError("");
+        const cacheKey = `${STORAGE_KEY_POC_CACHE}_${email}`;
         try {
           if (!GAS_API_URL) {
             // Chạy Demo khi chưa gắn URL GAS
@@ -242,27 +280,34 @@
             setLoading(false);
             return;
           }
-          const res = await fetch(`${GAS_API_URL}?action=getPocData&email=${encodeURIComponent(email)}`);
+          const url = `${GAS_API_URL}?action=getPocData&email=${encodeURIComponent(email)}${forceRefresh ? '&refresh=1' : ''}`;
+          const res = await fetch(url);
           const json = await res.json();
           if (json.status !== 'success') {
             setAuthError(json.message || 'Không có quyền truy cập');
             setUser(null);
             localStorage.removeItem(STORAGE_KEY_USER);
+            localStorage.removeItem(cacheKey);
           } else {
             localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(json.user));
             setUser(json.user);
-            setRawData(json.data || []);
-            setUpdatedAt(json.updatedAt || '');
+            const nextData = json.data || [];
+            const nextUpd = json.updatedAt || '';
+            setRawData(nextData);
+            setUpdatedAt(nextUpd);
+            try {
+              localStorage.setItem(cacheKey, JSON.stringify({ data: nextData, updatedAt: nextUpd }));
+            } catch (e) {}
           }
         } catch (err) {
-          setAuthError("Lỗi kết nối API: " + err.message);
+          if (!rawData.length) setAuthError("Lỗi kết nối API: " + err.message);
         } finally {
           setLoading(false);
         }
       };
 
       useEffect(() => {
-        if (user && user.email) fetchData(user.email);
+        if (user && user.email) fetchData(user.email, false);
       }, []);
 
       const handleLogout = () => {
@@ -290,8 +335,12 @@
               throw new Error(json.message || 'GAS từ chối ghi dữ liệu');
             }
           }
-          // Chỉ cập nhật giao diện khi Sheet đã ghi thành công
-          setRawData(prev => prev.map(r => r.ma_poc === selectedRow.ma_poc ? { ...r, chidao_lanhdao: chiDaoInput } : r));
+          // Cập nhật giao diện và đồng bộ Cache local ngay lập tức
+          const nextData = rawData.map(r => r.ma_poc === selectedRow.ma_poc ? { ...r, chidao_lanhdao: chiDaoInput } : r);
+          setRawData(nextData);
+          try {
+            localStorage.setItem(`${STORAGE_KEY_POC_CACHE}_${user.email}`, JSON.stringify({ data: nextData, updatedAt }));
+          } catch (e) {}
           setSelectedRow(null);
         } catch (e) {
           alert("Lưu chỉ đạo thất bại: " + e.message);
@@ -542,7 +591,7 @@
                 </div>
 
                 <button
-                  onClick={() => fetchData(user.email)}
+                  onClick={() => fetchData(user.email, true)}
                   className="px-3.5 py-1.5 bg-[#0094D9] hover:bg-[#007bb5] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0"
                 >
                   <i className={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`}></i> Đồng bộ
@@ -831,7 +880,7 @@
       );
     }
 
-    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    ReactDOM.createRoot(document.getElementById('root')).render(<ErrorBoundary><App /></ErrorBoundary>);
   </script>
 </body>
 </html>
