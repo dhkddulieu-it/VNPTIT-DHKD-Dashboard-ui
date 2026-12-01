@@ -12,6 +12,8 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://script.google.com" />
+  <link rel="preconnect" href="https://script.googleusercontent.com" />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root { --vnpt-navy: #003B7A; --vnpt-blue: #0094D9; --vnpt-green: #00B050; --vnpt-yellow: #FFC000; --vnpt-red: #D83A3A; }
@@ -33,6 +35,7 @@
     // ================== CẤU HÌNH KẾT NỐI ==================
     const GAS_API_URL = "https://script.google.com/macros/s/AKfycby6E6r6KhZ54J6by2s1PF8MqtOSJu74GcyqO4GsFnSwWd-GmDScZFrS5Brq0IwXlO1N/exec";
     const STORAGE_KEY_USER = "vnpt_dhkd_user_v1";
+    const STORAGE_KEY_CHKD_CACHE = "vnpt_dhkd_chkd_cache_v1";
     const PAGE_SIZE = 50;
 
     // ================== BẪY LỖI HIỂN THỊ (CHỐNG TRẮNG TRANG) ==================
@@ -339,10 +342,18 @@
         try { return JSON.parse(localStorage.getItem(STORAGE_KEY_USER) || "null"); } catch { return null; }
       });
       const [sidebarOpen, setSidebarOpen] = useState(true);
-      const [pipelineStages, setPipelineStages] = useState([]);
-      const [deals, setDeals] = useState([]);
-      const [history, setHistory] = useState([]);
-      const [updatedAt, setUpdatedAt] = useState("");
+      const cachedInit = useMemo(() => {
+        try {
+          if (!user || !user.email) return null;
+          const raw = JSON.parse(localStorage.getItem(`${STORAGE_KEY_CHKD_CACHE}_${user.email}`) || "null");
+          return raw && Array.isArray(raw.deals) ? raw : null;
+        } catch { return null; }
+      }, []);
+
+      const [pipelineStages, setPipelineStages] = useState(() => cachedInit ? (cachedInit.pipelineStages || []) : []);
+      const [deals, setDeals] = useState(() => cachedInit ? (cachedInit.deals || []) : []);
+      const [history, setHistory] = useState(() => cachedInit ? (cachedInit.history || []) : []);
+      const [updatedAt, setUpdatedAt] = useState(() => cachedInit ? (cachedInit.updatedAt || "") : "");
       const [loading, setLoading] = useState(false);
       const [authError, setAuthError] = useState("");
 
@@ -369,33 +380,48 @@
 
       const canEditChiDao = ['ADMIN', 'L0', 'L1'].includes(String(user?.role || '').toUpperCase());
 
-      const fetchData = async (email) => {
+      const fetchData = async (email, forceRefresh = false) => {
         setLoading(true);
         setAuthError("");
+        const cacheKey = `${STORAGE_KEY_CHKD_CACHE}_${email}`;
         try {
-          const res = await fetch(`${GAS_API_URL}?action=getChkdData&email=${encodeURIComponent(email)}`);
+          const url = `${GAS_API_URL}?action=getChkdData&email=${encodeURIComponent(email)}${forceRefresh ? '&refresh=1' : ''}`;
+          const res = await fetch(url);
           const json = await res.json();
           if (json.status !== 'success') {
             setAuthError(json.message || 'Không có quyền truy cập');
             setUser(null);
             localStorage.removeItem(STORAGE_KEY_USER);
+            localStorage.removeItem(cacheKey);
           } else {
             localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(json.user));
             setUser(json.user);
-            setPipelineStages(json.pipelineStages || []);
-            setDeals(json.deals || []);
-            setHistory(json.history || []);
-            setUpdatedAt(json.updatedAt || '');
+            const nextStages = json.pipelineStages || [];
+            const nextDeals = json.deals || [];
+            const nextHistory = json.history || [];
+            const nextUpd = json.updatedAt || '';
+            setPipelineStages(nextStages);
+            setDeals(nextDeals);
+            setHistory(nextHistory);
+            setUpdatedAt(nextUpd);
+            try {
+              localStorage.setItem(cacheKey, JSON.stringify({
+                pipelineStages: nextStages,
+                deals: nextDeals,
+                history: nextHistory,
+                updatedAt: nextUpd
+              }));
+            } catch (e) {}
           }
         } catch (err) {
-          setAuthError("Lỗi kết nối GAS API: " + err.message);
+          if (!deals.length) setAuthError("Lỗi kết nối GAS API: " + err.message);
         } finally {
           setLoading(false);
         }
       };
 
       useEffect(() => {
-        if (user && user.email) fetchData(user.email);
+        if (user && user.email) fetchData(user.email, false);
       }, []);
 
       useEffect(() => { setPage(1); }, [fTinh, fNhom, fLuong, fPlo, fTrangThai, fStage, quickTab, search, activeView]);
@@ -436,7 +462,16 @@
           });
           const json = await res.json();
           if (json.status !== 'success') throw new Error(json.message || 'GAS từ chối ghi dữ liệu');
-          setDeals(prev => prev.map(d => d.ma_chkd === selectedDeal.ma_chkd ? { ...d, chidao_lanhdao: chiDaoInput } : d));
+          const nextDeals = deals.map(d => d.ma_chkd === selectedDeal.ma_chkd ? { ...d, chidao_lanhdao: chiDaoInput } : d);
+          setDeals(nextDeals);
+          try {
+            localStorage.setItem(`${STORAGE_KEY_CHKD_CACHE}_${user.email}`, JSON.stringify({
+              pipelineStages,
+              deals: nextDeals,
+              history,
+              updatedAt
+            }));
+          } catch (e) {}
           setSelectedDeal(null);
         } catch (e) {
           alert("Lưu chỉ đạo thất bại: " + e.message);
@@ -783,7 +818,7 @@
                 </div>
 
                 <button
-                  onClick={() => fetchData(user.email)}
+                  onClick={() => fetchData(user.email, true)}
                   className="px-3.5 py-1.5 bg-[#0094D9] hover:bg-[#007bb5] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0"
                 >
                   <i className={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`}></i> Đồng bộ
