@@ -17,7 +17,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root { --vnpt-navy: #003B7A; --vnpt-blue: #0094D9; --vnpt-green: #00B050; --vnpt-yellow: #FFC000; --vnpt-red: #D83A3A; }
-    /* Khóa khung nhìn 100% màn hình để Sidebar và Header đứng cố định */
     html, body, #root {
       height: 100%;
       width: 100%;
@@ -41,10 +40,12 @@
 
   <script type="text/babel">
     const { useState, useEffect, useMemo, useRef } = React;
-    Chart.defaults.font.family = "'Nunito', sans-serif";
+    if (window.Chart) Chart.defaults.font.family = "'Nunito', sans-serif";
 
+    // ================== CẤU HÌNH KẾT NỐI ==================
     const GAS_API_URL = "https://script.google.com/macros/s/AKfycby6E6r6KhZ54J6by2s1PF8MqtOSJu74GcyqO4GsFnSwWd-GmDScZFrS5Brq0IwXlO1N/exec";
     const STORAGE_KEY_USER = "vnpt_dhkd_user_v1";
+    const STORAGE_KEY_TOKEN = "vnpt_dhkd_token_v1"; // Khóa Token dùng chung toàn hệ thống
     const STORAGE_KEY_DAUTHAU_CACHE = "vnpt_dhkd_dauthau_cache_v1";
 
     class ErrorBoundary extends React.Component {
@@ -169,7 +170,7 @@
       const canvasRef = useRef(null);
       const chartRef = useRef(null);
       useEffect(() => {
-        if (!canvasRef.current) return;
+        if (!canvasRef.current || !window.Chart) return;
         if (chartRef.current) chartRef.current.destroy();
         chartRef.current = new Chart(canvasRef.current, { type, data, options });
         return () => { if (chartRef.current) chartRef.current.destroy(); };
@@ -185,9 +186,18 @@
       );
     }
 
+    // ================== MÀN HÌNH ĐĂNG NHẬP (EMAIL + MÃ PIN) ==================
     function LoginModal({ onLogin, loading, errorMsg }) {
       const [email, setEmail] = useState("");
-      const handleSubmit = (e) => { e.preventDefault(); if (email.trim()) onLogin(email.trim().toLowerCase()); };
+      const [pin, setPin] = useState("");
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        if (email.trim() && pin.trim()) {
+          onLogin(email.trim().toLowerCase(), pin.trim());
+        }
+      };
+
       return (
         <div className="fixed inset-0 bg-[#003B7A]/90 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
@@ -203,26 +213,56 @@
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Email xác thực (DMPHANQUYEN)</label>
-                <input type="email" required placeholder="ten.ban@vnpt.vn" value={email} onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#0094D9]" />
+                <input
+                  type="email"
+                  required
+                  placeholder="ten.ban@vnpt.vn"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#0094D9]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Mã PIN cá nhân</label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  required
+                  placeholder="Nhập mã PIN..."
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value)}
+                  className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#0094D9]"
+                />
               </div>
               {errorMsg && <div className="text-xs text-[#D83A3A] bg-red-50 border border-red-200 rounded-lg p-2.5">{errorMsg}</div>}
-              <button type="submit" disabled={loading}
-                className="w-full py-2.5 bg-[#0094D9] hover:bg-[#007bb5] text-white font-semibold rounded-lg text-sm transition flex items-center justify-center gap-2">
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-2.5 bg-[#0094D9] hover:bg-[#007bb5] text-white font-semibold rounded-lg text-sm transition flex items-center justify-center gap-2"
+              >
                 {loading ? <i className="fa-solid fa-spinner fa-spin"></i> : <i className="fa-solid fa-right-to-bracket"></i>}
                 Đăng nhập hệ thống
               </button>
+              <p className="text-[11px] text-slate-400 text-center">
+                Phiên đăng nhập tự động bảo mật bằng Token (hiệu lực 6 giờ).
+              </p>
             </form>
           </div>
         </div>
       );
     }
 
+    // ================== ỨNG DỤNG CHÍNH ==================
     function App() {
+      const [token, setToken] = useState(() => localStorage.getItem(STORAGE_KEY_TOKEN) || "");
       const [user, setUser] = useState(() => {
-        try { return JSON.parse(localStorage.getItem(STORAGE_KEY_USER) || "null"); } catch { return null; }
+        try {
+          if (!localStorage.getItem(STORAGE_KEY_TOKEN)) return null;
+          return JSON.parse(localStorage.getItem(STORAGE_KEY_USER) || "null");
+        } catch { return null; }
       });
       const [sidebarOpen, setSidebarOpen] = useState(true);
+
       const cachedInit = useMemo(() => {
         try {
           if (!user || !user.email) return null;
@@ -231,12 +271,14 @@
         } catch { return null; }
       }, []);
 
-      const [rawData, setRawData] = useState(() => cachedInit ? (cachedInit.data || []).map(normalizeRow).filter(r => r.so_tbmt || r.ten_goithau) : []);
+      const [rawData, setRawData] = useState(() =>
+        (cachedInit && Array.isArray(cachedInit.data)) ? cachedInit.data.map(normalizeRow).filter(r => r.so_tbmt || r.ten_goithau) : []
+      );
       const [updatedAt, setUpdatedAt] = useState(() => cachedInit ? (cachedInit.updatedAt || "") : "");
       const [loading, setLoading] = useState(false);
       const [authError, setAuthError] = useState("");
 
-      // Bộ lọc Header Hàng 2: Địa bàn, Nhóm SPDV, Hình thức LCNT, PLO (đã bỏ Trạng thái)
+      // Bộ lọc Header Hàng 2
       const [fTinh, setFTinh] = useState("ALL");
       const [fNhom, setFNhom] = useState("ALL");
       const [fHinhThuc, setFHinhThuc] = useState("ALL");
@@ -248,30 +290,65 @@
       const [chiDaoInput, setChiDaoInput] = useState("");
       const [savingChiDao, setSavingChiDao] = useState(false);
 
-      const fetchData = async (email, forceRefresh = false) => {
+      const canEditChiDao = ['ADMIN', 'L0', 'L1'].includes(String(user?.role || '').toUpperCase());
+
+      // 1. Đăng nhập bằng Email + PIN -> Nhận Token
+      const handleLogin = async (email, pin) => {
         setLoading(true);
         setAuthError("");
-        const cacheKey = `${STORAGE_KEY_DAUTHAU_CACHE}_${email}`;
         try {
-          const url = `${GAS_API_URL}?action=getDauThauData&email=${encodeURIComponent(email)}${forceRefresh ? '&refresh=1' : ''}`;
+          const url = `${GAS_API_URL}?action=login&email=${encodeURIComponent(email)}&pin=${encodeURIComponent(pin)}`;
           const res = await fetch(url);
           const json = await res.json();
-          if (json.status !== 'success') {
-            setAuthError(json.message || 'Không có quyền truy cập');
-            setUser(null);
+
+          if (!json.authorized || !json.token) {
+            setAuthError(json.message || "Email hoặc Mã PIN không chính xác.");
+            return;
+          }
+
+          localStorage.setItem(STORAGE_KEY_TOKEN, json.token);
+          localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(json.user));
+          setToken(json.token);
+          setUser(json.user);
+
+          await fetchData(json.token, json.user.email, false);
+        } catch (err) {
+          setAuthError("Lỗi kết nối máy chủ: " + err.message);
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      // 2. Tải dữ liệu bằng Token
+      const fetchData = async (activeToken, activeEmail, forceRefresh = false) => {
+        if (!activeToken) return;
+        setLoading(true);
+        setAuthError("");
+        const cacheKey = `${STORAGE_KEY_DAUTHAU_CACHE}_${activeEmail || "user"}`;
+        try {
+          const url = `${GAS_API_URL}?action=getDauThauData&token=${encodeURIComponent(activeToken)}${forceRefresh ? '&refresh=1' : ''}`;
+          const res = await fetch(url);
+          const json = await res.json();
+
+          if (json.status !== 'success' || json.code === 'UNAUTHORIZED') {
+            localStorage.removeItem(STORAGE_KEY_TOKEN);
             localStorage.removeItem(STORAGE_KEY_USER);
             localStorage.removeItem(cacheKey);
-          } else {
-            localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(json.user));
-            setUser(json.user);
-            const rawList = json.data || [];
-            const nextUpd = json.updatedAt || '';
-            setRawData(rawList.map(normalizeRow).filter(r => r.so_tbmt || r.ten_goithau));
-            setUpdatedAt(nextUpd);
-            try {
-              localStorage.setItem(cacheKey, JSON.stringify({ data: rawList, updatedAt: nextUpd }));
-            } catch (e) {}
+            setToken("");
+            setUser(null);
+            setAuthError(json.message || "Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.");
+            return;
           }
+
+          localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(json.user));
+          setUser(json.user);
+          const rawList = Array.isArray(json.data) ? json.data : [];
+          const nextUpd = json.updatedAt || '';
+          setRawData(rawList.map(normalizeRow).filter(r => r.so_tbmt || r.ten_goithau));
+          setUpdatedAt(nextUpd);
+          try {
+            localStorage.setItem(cacheKey, JSON.stringify({ data: rawList, updatedAt: nextUpd }));
+          } catch (e) {}
         } catch (err) {
           if (!rawData.length) setAuthError("Lỗi kết nối GAS API: " + err.message);
         } finally {
@@ -279,10 +356,23 @@
         }
       };
 
-      useEffect(() => { if (user && user.email) fetchData(user.email, false); }, []);
+      // 3. Đăng xuất -> Hủy Token trên GAS
+      const handleLogout = () => {
+        if (GAS_API_URL && token) {
+          fetch(`${GAS_API_URL}?action=logout&token=${encodeURIComponent(token)}`).catch(() => {});
+        }
+        localStorage.removeItem(STORAGE_KEY_TOKEN);
+        localStorage.removeItem(STORAGE_KEY_USER);
+        setToken("");
+        setUser(null);
+        setRawData([]);
+      };
 
-      const handleLogout = () => { localStorage.removeItem(STORAGE_KEY_USER); setUser(null); setRawData([]); };
+      useEffect(() => {
+        if (token && user && user.email) fetchData(token, user.email, false);
+      }, []);
 
+      // Ghi chỉ đạo Lãnh đạo bằng Token
       const handleSaveChiDao = async () => {
         if (!selectedRow) return;
         setSavingChiDao(true);
@@ -290,13 +380,18 @@
           const res = await fetch(GAS_API_URL, {
             method: 'POST',
             body: JSON.stringify({
-              email: user.email,
+              token: token, // Gửi Token xác thực thay cho Email
               target: 'dauthau',
               record_id: selectedRow.so_tbmt,
               chidao_lanhdao: chiDaoInput
             })
           });
           const json = await res.json();
+          if (json.code === 'UNAUTHORIZED') {
+            handleLogout();
+            setAuthError("Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.");
+            return;
+          }
           if (json.status !== 'success') throw new Error(json.message || 'GAS từ chối ghi dữ liệu');
           const nextList = rawData.map(r => r.so_tbmt === selectedRow.so_tbmt ? { ...r, chidao_lanhdao: chiDaoInput } : r);
           setRawData(nextList);
@@ -314,15 +409,19 @@
         }
       };
 
-      const filterOpts = useMemo(() => ({
-        tinh: [...new Set(rawData.map(r => r.ma_tinh).filter(Boolean))].sort(),
-        nhom: [...new Set(rawData.map(r => r.nhomspdv_code).filter(Boolean))].sort(),
-        hinhThuc: [...new Set(rawData.map(r => r.hinh_thuc_lcnt).filter(Boolean))].sort(),
-        plo: [...new Set(rawData.map(r => r.plo_code || '(Chưa gán)'))].sort()
-      }), [rawData]);
+      const filterOpts = useMemo(() => {
+        const safeData = Array.isArray(rawData) ? rawData : [];
+        return {
+          tinh: [...new Set(safeData.map(r => r.ma_tinh).filter(Boolean))].sort(),
+          nhom: [...new Set(safeData.map(r => r.nhomspdv_code).filter(Boolean))].sort(),
+          hinhThuc: [...new Set(safeData.map(r => r.hinh_thuc_lcnt).filter(Boolean))].sort(),
+          plo: [...new Set(safeData.map(r => r.plo_code || '(Chưa gán)'))].sort()
+        };
+      }, [rawData]);
 
       const filteredData = useMemo(() => {
-        return rawData.filter(r => {
+        const safeData = Array.isArray(rawData) ? rawData : [];
+        return safeData.filter(r => {
           if (fTinh !== "ALL" && r.ma_tinh !== fTinh) return false;
           if (fNhom !== "ALL" && r.nhomspdv_code !== fNhom) return false;
           if (fHinhThuc !== "ALL" && r.hinh_thuc_lcnt !== fHinhThuc) return false;
@@ -406,18 +505,15 @@
         { id: 'p8', label: 'Danh mục', icon: 'fa-database', href: 'danhmuc.html' }
       ];
 
-      if (!user) return <LoginModal onLogin={fetchData} loading={loading} errorMsg={authError} />;
+      if (!user || !token) return <LoginModal onLogin={handleLogin} loading={loading} errorMsg={authError} />;
 
       return (
-        // KHUNG NGOÀI: Cố định 100vh x 100vw, không cuộn toàn trang
         <div style={{ height: '100vh', width: '100vw', overflow: 'hidden' }} className="flex bg-[#F4F7FB]">
-
           {/* =============== SIDEBAR CỐ ĐỊNH FULL CHIỀU DỌC =============== */}
           <aside
             style={{ height: '100vh', background: 'linear-gradient(180deg, #003B7A 0%, #002F63 100%)' }}
             className={`${sidebarOpen ? 'w-52' : 'w-14'} shrink-0 text-white flex flex-col transition-all duration-200 z-30 shadow-xl select-none`}
           >
-            {/* Logo VNPT-IT • KDGP & Nút mở rộng/thu gọn menu */}
             <div className={`h-20 lg:h-28 px-3 flex items-center ${sidebarOpen ? 'justify-between' : 'justify-center'} border-b border-white/10 shrink-0`}>
               {sidebarOpen && (
                 <div className="flex items-center gap-2.5 overflow-hidden">
@@ -437,7 +533,6 @@
               </button>
             </div>
 
-            {/* Thanh điều hướng */}
             <nav className="flex-1 py-3 px-2 space-y-1 overflow-y-auto">
               {navItems.map(item => (
                 <a
@@ -459,9 +554,7 @@
 
           {/* =============== KHUNG PHẢI: HEADER CỐ ĐỊNH + CONTENT CUỘN ĐỘC LẬP =============== */}
           <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-            {/* HEADER STICKY CAO lg:h-28 (112px) - HÀNG 1 GIỐNG INDEX.HTML, HÀNG 2 THÊM NHÓM SPDV & BỎ TRẠNG THÁI */}
             <header className="bg-white border-b border-slate-200 px-6 py-2.5 lg:py-0 lg:h-28 flex flex-col justify-center sticky top-0 z-10 shadow-sm shrink-0">
-              {/* Hàng 1: Tiêu đề bên trái • User + Email + Đăng xuất nằm ngang bên phải */}
               <div className="flex items-center justify-between gap-4 pb-2 min-w-0">
                 <div className="min-w-0 shrink-0">
                   <div className="text-[11px] font-bold uppercase tracking-wider text-[#0094D9]">
@@ -474,7 +567,6 @@
 
                 <div className="flex items-center justify-end gap-3 min-w-0 flex-1">
                   <div className="text-right min-w-0">
-                    {/* Username nằm ngang hàng với Email đăng nhập */}
                     <div className="flex items-center justify-end gap-1.5 min-w-0 text-xs">
                       <span className="font-extrabold text-slate-800 truncate">
                         Quyền đăng nhập: {user.name}
@@ -488,12 +580,7 @@
                         </span>
                       )}
                     </div>
-
-                    {/* Vai trò & Phạm vi địa bàn (tự rút gọn bằng ... khi quá dài) */}
-                    <div
-                      className="text-[11px] text-slate-500 truncate mt-0.5"
-                      title={`${user.role} • ${user.scope}`}
-                    >
+                    <div className="text-[11px] text-slate-500 truncate mt-0.5" title={`${user.role} • ${user.scope}`}>
                       {user.role} • {user.scope}
                     </div>
                   </div>
@@ -507,7 +594,6 @@
                 </div>
               </div>
 
-              {/* Hàng 2: Địa bàn, Nhóm SPDV, Hình thức LCNT, PLO • Nút Đồng bộ */}
               <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 min-w-0">
                 <div className="flex items-center gap-2 overflow-x-auto min-w-0">
                   <select
@@ -548,7 +634,7 @@
                 </div>
 
                 <button
-                  onClick={() => fetchData(user.email, true)}
+                  onClick={() => fetchData(token, user.email, true)}
                   className="px-3.5 py-1.5 bg-[#0094D9] hover:bg-[#007bb5] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0"
                 >
                   <i className={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`}></i> Đồng bộ
@@ -556,184 +642,183 @@
               </div>
             </header>
 
-            {/* VÙNG CONTENT CUỘN ĐỘC LẬP */}
             <div className="flex-1 overflow-y-auto overflow-x-hidden flex flex-col">
-            <main className="flex-1 p-6 space-y-5 max-w-[1600px] w-full mx-auto">
-              {/* TẦNG 1: 5 THẺ KPI TRỌNG TÂM */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
-                <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#003B7A]">
-                  <div className="text-xs font-bold text-slate-500 uppercase">Tổng Gói thầu &amp; Quy mô</div>
-                  <div className="mt-2 flex items-baseline gap-1.5">
-                    <span className="text-2xl font-extrabold text-[#003B7A]">{fmt(kpis.totalVal)}</span>
-                    <span className="text-xs text-slate-500">tr ({kpis.total} gói)</span>
+              <main className="flex-1 p-6 space-y-5 max-w-[1600px] w-full mx-auto">
+                {/* TẦNG 1: 5 THẺ KPI TRỌNG TÂM */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+                  <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#003B7A]">
+                    <div className="text-xs font-bold text-slate-500 uppercase">Tổng Gói thầu &amp; Quy mô</div>
+                    <div className="mt-2 flex items-baseline gap-1.5">
+                      <span className="text-2xl font-extrabold text-[#003B7A]">{fmt(kpis.totalVal)}</span>
+                      <span className="text-xs text-slate-500">tr ({kpis.total} gói)</span>
+                    </div>
+                    <div className="mt-1 text-[11px] text-[#0094D9] font-semibold">Theo dõi TBMT &amp; KQLCNT</div>
                   </div>
-                  <div className="mt-1 text-[11px] text-[#0094D9] font-semibold">Theo dõi TBMT &amp; KQLCNT</div>
-                </div>
 
-                <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#FFC000]">
-                  <div className="text-xs font-bold text-slate-500 uppercase">Sắp đóng thầu (≤7 ngày)</div>
-                  <div className="mt-2 flex items-baseline gap-2">
-                    <span className="text-2xl font-extrabold text-amber-600">{kpis.urgentCount}</span>
-                    <span className="text-xs text-slate-500">gói cần chốt HSDT</span>
+                  <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#FFC000]">
+                    <div className="text-xs font-bold text-slate-500 uppercase">Sắp đóng thầu (≤7 ngày)</div>
+                    <div className="mt-2 flex items-baseline gap-2">
+                      <span className="text-2xl font-extrabold text-amber-600">{kpis.urgentCount}</span>
+                      <span className="text-xs text-slate-500">gói cần chốt HSDT</span>
+                    </div>
+                    <div className="mt-1 text-[11px] text-amber-700 font-semibold">Ưu tiên phê duyệt giá &amp; hồ sơ</div>
                   </div>
-                  <div className="mt-1 text-[11px] text-amber-700 font-semibold">Ưu tiên phê duyệt giá &amp; hồ sơ</div>
-                </div>
 
-                <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#00B050]">
-                  <div className="text-xs font-bold text-slate-500 uppercase">Tỷ lệ Trúng thầu</div>
-                  <div className="mt-2 flex items-baseline gap-2">
-                    <span className={`text-2xl font-extrabold ${kpis.winRate >= 60 ? 'text-[#00B050]' : 'text-amber-600'}`}>{kpis.winRate}%</span>
-                    <span className="text-xs text-slate-500">({kpis.wonCount} trúng)</span>
+                  <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#00B050]">
+                    <div className="text-xs font-bold text-slate-500 uppercase">Tỷ lệ Trúng thầu</div>
+                    <div className="mt-2 flex items-baseline gap-2">
+                      <span className={`text-2xl font-extrabold ${kpis.winRate >= 60 ? 'text-[#00B050]' : 'text-amber-600'}`}>{kpis.winRate}%</span>
+                      <span className="text-xs text-slate-500">({kpis.wonCount} trúng)</span>
+                    </div>
+                    <div className="mt-1 text-[11px] text-[#00B050] font-semibold">GT trúng: {fmt(kpis.wonVal)} tr</div>
                   </div>
-                  <div className="mt-1 text-[11px] text-[#00B050] font-semibold">GT trúng: {fmt(kpis.wonVal)} tr</div>
-                </div>
 
-                <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#D83A3A]">
-                  <div className="text-xs font-bold text-slate-500 uppercase">Trượt thầu / Hủy thầu</div>
-                  <div className="mt-2 flex items-baseline gap-2">
-                    <span className="text-2xl font-extrabold text-[#D83A3A]">{kpis.lostCount}</span>
-                    <span className="text-xs text-slate-500">gói ({fmt(kpis.lostVal)} tr)</span>
+                  <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#D83A3A]">
+                    <div className="text-xs font-bold text-slate-500 uppercase">Trượt thầu / Hủy thầu</div>
+                    <div className="mt-2 flex items-baseline gap-2">
+                      <span className="text-2xl font-extrabold text-[#D83A3A]">{kpis.lostCount}</span>
+                      <span className="text-xs text-slate-500">gói ({fmt(kpis.lostVal)} tr)</span>
+                    </div>
+                    <div className="mt-1 text-[11px] text-[#D83A3A] font-semibold">Cần phân tích lý do &amp; đối thủ</div>
                   </div>
-                  <div className="mt-1 text-[11px] text-[#D83A3A] font-semibold">Cần phân tích lý do &amp; đối thủ</div>
-                </div>
 
-                <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#0094D9]">
-                  <div className="text-xs font-bold text-slate-500 uppercase">Chờ LĐ Chỉ đạo</div>
-                  <div className="mt-2 flex items-baseline gap-2">
-                    <span className="text-2xl font-extrabold text-[#003B7A]">{kpis.pendingDir}</span>
-                    <span className="text-xs text-slate-500">kiến nghị tháo gỡ</span>
-                  </div>
-                  <div className="mt-1 text-[11px] text-slate-500">Vướng mắc HSMT / bảo lãnh</div>
-                </div>
-              </div>
-
-              {/* TẦNG 2: 2 BIỂU ĐỒ */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <ChartBox
-                  id="chartStatus"
-                  title="Phân bổ Gói thầu theo Trạng thái"
-                  subtitle="Nguồn: Sheet 06_QUANLY_DAUTHAU"
-                  type="bar"
-                  data={chartStatusData}
-                  options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }}
-                />
-                <ChartBox
-                  id="chartTinh"
-                  title="Top 8 Địa bàn: Tổng giá Gói thầu vs Giá trị Trúng thầu (trVND)"
-                  subtitle="So sánh hiệu quả thắng thầu trên từng địa bàn"
-                  type="bar"
-                  data={chartTinhData}
-                  options={{ responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }}
-                />
-              </div>
-
-              {/* TẦNG 3: BẢNG ĐIỀU HÀNH ĐẤU THẦU */}
-              <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                <div className="p-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                  <div className="flex flex-wrap gap-1.5">
-                    {[
-                      { id: 'ALL', label: `Tất cả (${rawData.length})` },
-                      { id: 'URGENT', label: '⏰ Sắp đóng thầu (≤7d)' },
-                      { id: 'ACTIVE', label: '🔵 Đang dự thầu / Chờ KQ' },
-                      { id: 'WON', label: '🟢 Trúng thầu' },
-                      { id: 'LOST', label: '🔴 Trượt / Hủy' },
-                      { id: 'ALERT', label: '⚠️ Chờ LĐ chỉ đạo' }
-                    ].map(t => (
-                      <button key={t.id} onClick={() => setQuickTab(t.id)}
-                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${
-                          quickTab === t.id ? 'bg-[#003B7A] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                        }`}>{t.label}</button>
-                    ))}
-                  </div>
-                  <div className="relative w-full lg:w-72">
-                    <i className="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
-                    <input type="text" value={search} onChange={e => setSearch(e.target.value)}
-                      placeholder="Tìm số TBMT, tên gói thầu, bên mời thầu..."
-                      className="w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-[#0094D9]" />
+                  <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#0094D9]">
+                    <div className="text-xs font-bold text-slate-500 uppercase">Chờ LĐ Chỉ đạo</div>
+                    <div className="mt-2 flex items-baseline gap-2">
+                      <span className="text-2xl font-extrabold text-[#003B7A]">{kpis.pendingDir}</span>
+                      <span className="text-xs text-slate-500">kiến nghị tháo gỡ</span>
+                    </div>
+                    <div className="mt-1 text-[11px] text-slate-500">Vướng mắc HSMT / bảo lãnh</div>
                   </div>
                 </div>
 
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="bg-slate-50 text-[#003B7A] uppercase text-[11px] border-b border-slate-200">
-                        <th className="py-3 px-3 font-bold">Địa bàn / Số TBMT</th>
-                        <th className="py-3 px-3 font-bold">Tên Gói thầu &amp; Bên mời thầu</th>
-                        <th className="py-3 px-3 font-bold">Hình thức &amp; Đóng thầu</th>
-                        <th className="py-3 px-3 font-bold text-right">Giá gói / Trúng (tr)</th>
-                        <th className="py-3 px-3 font-bold">Trạng thái &amp; Đơn vị trúng</th>
-                        <th className="py-3 px-3 font-bold">Cảnh báo &amp; Chỉ đạo LĐ</th>
-                        <th className="py-3 px-3 font-bold text-center">Thao tác</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {filteredData.length === 0 ? (
-                        <tr><td colSpan="7" className="py-8 text-center text-slate-400">Không có gói thầu phù hợp bộ lọc.</td></tr>
-                      ) : filteredData.slice(0, 100).map((r, idx) => {
-                        const d = daysToClose(r);
-                        const lvl = getAlertLevel(r);
-                        return (
-                          <tr key={r.so_tbmt || idx} className="hover:bg-sky-50/40 transition">
-                            <td className="py-3 px-3 align-top whitespace-nowrap">
-                              <span className="inline-block px-2 py-0.5 rounded bg-[#003B7A] text-white font-bold text-[10px] mb-1">{r.ma_tinh || '—'}</span>
-                              <div className="font-bold text-slate-800">{r.so_tbmt || '—'}</div>
-                              {r.ma_chkd && <div className="text-[10px] text-slate-500">{r.ma_chkd}</div>}
-                            </td>
-                            <td className="py-3 px-3 align-top max-w-xs">
-                              <div className="font-bold text-slate-800 line-clamp-2">{r.ten_goithau}</div>
-                              <div className="text-slate-500 mt-0.5">BMT: {r.ben_moi_thau || '—'}</div>
-                              {r.link_egp && (
-                                <a href={r.link_egp} target="_blank" className="inline-block mt-1 text-[10px] text-[#0094D9] font-bold hover:underline">
-                                  <i className="fa-solid fa-arrow-up-right-from-square mr-1"></i>Xem trên E-GP
-                                </a>
-                              )}
-                            </td>
-                            <td className="py-3 px-3 align-top whitespace-nowrap">
-                              <div className="font-semibold text-slate-700">{r.hinh_thuc_lcnt || '—'}</div>
-                              <div className="text-[10px] text-slate-500 mt-0.5">Đóng: <b>{r.ngay_dong_thau || '—'}</b></div>
-                              {d !== null && d >= 0 && d <= 7 && (
-                                <span className="inline-block mt-1 px-1.5 py-0.5 bg-red-100 text-[#D83A3A] rounded text-[10px] font-bold">
-                                  Còn {d} ngày
-                                </span>
-                              )}
-                            </td>
-                            <td className="py-3 px-3 align-top text-right whitespace-nowrap">
-                              <div className="font-bold text-[#003B7A]">{fmt(r.gia_goi_thau, 1)} tr</div>
-                              {r.gia_trung_thau > 0 && <div className="text-[11px] font-bold text-[#00B050]">Trúng: {fmt(r.gia_trung_thau, 1)} tr</div>}
-                            </td>
-                            <td className="py-3 px-3 align-top">
-                              <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                isWon(r) ? 'bg-emerald-100 text-[#00B050]' : isLost(r) ? 'bg-red-100 text-[#D83A3A]' : 'bg-sky-100 text-[#0094D9]'
-                              }`}>{r.trang_thai_thau || 'Đang theo dõi'}</span>
-                              {r.don_vi_trung_thau && <div className="text-[10px] text-slate-600 mt-1">ĐV trúng: <b>{r.don_vi_trung_thau}</b></div>}
-                            </td>
-                            <td className="py-3 px-3 align-top max-w-xs">
-                              <div className="flex items-center gap-1.5 mb-1">
-                                <span className={`w-2.5 h-2.5 rounded-full ${lvl === 'Đỏ' ? 'bg-[#D83A3A]' : lvl === 'Vàng' ? 'bg-[#FFC000]' : 'bg-[#00B050]'}`}></span>
-                                <span className="font-bold text-[11px]">{lvl}</span>
-                              </div>
-                              {r.dexuat_chidao && <div className="text-[11px] text-slate-600 line-clamp-2"><b>Đề xuất:</b> {r.dexuat_chidao}</div>}
-                              {r.chidao_lanhdao && <div className="text-[11px] text-[#003B7A] mt-0.5 line-clamp-2"><b>Chỉ đạo:</b> {r.chidao_lanhdao}</div>}
-                            </td>
-                            <td className="py-3 px-3 align-top text-center">
-                              <button onClick={() => { setSelectedRow(r); setChiDaoInput(r.chidao_lanhdao || ''); }}
-                                className="px-2.5 py-1.5 bg-[#0094D9]/10 hover:bg-[#0094D9] text-[#0094D9] hover:text-white rounded-lg font-bold transition">
-                                Chi tiết
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                {/* TẦNG 2: 2 BIỂU ĐỒ */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <ChartBox
+                    id="chartStatus"
+                    title="Phân bổ Gói thầu theo Trạng thái"
+                    subtitle="Nguồn: Sheet 06_QUANLY_DAUTHAU"
+                    type="bar"
+                    data={chartStatusData}
+                    options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }}
+                  />
+                  <ChartBox
+                    id="chartTinh"
+                    title="Top 8 Địa bàn: Tổng giá Gói thầu vs Giá trị Trúng thầu (trVND)"
+                    subtitle="So sánh hiệu quả thắng thầu trên từng địa bàn"
+                    type="bar"
+                    data={chartTinhData}
+                    options={{ responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }}
+                  />
                 </div>
-              </div>
-            </main>
 
-            <footer className="bg-white border-t border-slate-200 px-6 py-3 text-[11px] text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-2 shrink-0">
-              <div>© 2026 <b>VNPT-IT | Ban KDGP - TTĐHKD</b> • Hệ thống Điều hành SXKD &amp; Quản trị Dữ liệu (Fullstack Sheets → GitHub)</div>
-              <div>Đồng bộ dữ liệu: <b className="text-[#003B7A]">{updatedAt}</b></div>
-            </footer>
+                {/* TẦNG 3: BẢNG ĐIỀU HÀNH ĐẤU THẦU */}
+                <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                  <div className="p-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        { id: 'ALL', label: `Tất cả (${rawData.length})` },
+                        { id: 'URGENT', label: '⏰ Sắp đóng thầu (≤7d)' },
+                        { id: 'ACTIVE', label: '🔵 Đang dự thầu / Chờ KQ' },
+                        { id: 'WON', label: '🟢 Trúng thầu' },
+                        { id: 'LOST', label: '🔴 Trượt / Hủy' },
+                        { id: 'ALERT', label: '⚠️ Chờ LĐ chỉ đạo' }
+                      ].map(t => (
+                        <button key={t.id} onClick={() => setQuickTab(t.id)}
+                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${
+                            quickTab === t.id ? 'bg-[#003B7A] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          }`}>{t.label}</button>
+                      ))}
+                    </div>
+                    <div className="relative w-full lg:w-72">
+                      <i className="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                      <input type="text" value={search} onChange={e => setSearch(e.target.value)}
+                        placeholder="Tìm số TBMT, tên gói thầu, bên mời thầu..."
+                        className="w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-[#0094D9]" />
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-slate-50 text-[#003B7A] uppercase text-[11px] border-b border-slate-200">
+                          <th className="py-3 px-3 font-bold">Địa bàn / Số TBMT</th>
+                          <th className="py-3 px-3 font-bold">Tên Gói thầu &amp; Bên mời thầu</th>
+                          <th className="py-3 px-3 font-bold">Hình thức &amp; Đóng thầu</th>
+                          <th className="py-3 px-3 font-bold text-right">Giá gói / Trúng (tr)</th>
+                          <th className="py-3 px-3 font-bold">Trạng thái &amp; Đơn vị trúng</th>
+                          <th className="py-3 px-3 font-bold">Cảnh báo &amp; Chỉ đạo LĐ</th>
+                          <th className="py-3 px-3 font-bold text-center">Thao tác</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {filteredData.length === 0 ? (
+                          <tr><td colSpan="7" className="py-8 text-center text-slate-400">Không có gói thầu phù hợp bộ lọc.</td></tr>
+                        ) : filteredData.slice(0, 100).map((r, idx) => {
+                          const d = daysToClose(r);
+                          const lvl = getAlertLevel(r);
+                          return (
+                            <tr key={r.so_tbmt || idx} className="hover:bg-sky-50/40 transition">
+                              <td className="py-3 px-3 align-top whitespace-nowrap">
+                                <span className="inline-block px-2 py-0.5 rounded bg-[#003B7A] text-white font-bold text-[10px] mb-1">{r.ma_tinh || '—'}</span>
+                                <div className="font-bold text-slate-800">{r.so_tbmt || '—'}</div>
+                                {r.ma_chkd && <div className="text-[10px] text-slate-500">{r.ma_chkd}</div>}
+                              </td>
+                              <td className="py-3 px-3 align-top max-w-xs">
+                                <div className="font-bold text-slate-800 line-clamp-2">{r.ten_goithau}</div>
+                                <div className="text-slate-500 mt-0.5">BMT: {r.ben_moi_thau || '—'}</div>
+                                {r.link_egp && (
+                                  <a href={r.link_egp} target="_blank" rel="noreferrer" className="inline-block mt-1 text-[10px] text-[#0094D9] font-bold hover:underline">
+                                    <i className="fa-solid fa-arrow-up-right-from-square mr-1"></i>Xem trên E-GP
+                                  </a>
+                                )}
+                              </td>
+                              <td className="py-3 px-3 align-top whitespace-nowrap">
+                                <div className="font-semibold text-slate-700">{r.hinh_thuc_lcnt || '—'}</div>
+                                <div className="text-[10px] text-slate-500 mt-0.5">Đóng: <b>{r.ngay_dong_thau || '—'}</b></div>
+                                {d !== null && d >= 0 && d <= 7 && (
+                                  <span className="inline-block mt-1 px-1.5 py-0.5 bg-red-100 text-[#D83A3A] rounded text-[10px] font-bold">
+                                    Còn {d} ngày
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-3 px-3 align-top text-right whitespace-nowrap">
+                                <div className="font-bold text-[#003B7A]">{fmt(r.gia_goi_thau, 1)} tr</div>
+                                {r.gia_trung_thau > 0 && <div className="text-[11px] font-bold text-[#00B050]">Trúng: {fmt(r.gia_trung_thau, 1)} tr</div>}
+                              </td>
+                              <td className="py-3 px-3 align-top">
+                                <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  isWon(r) ? 'bg-emerald-100 text-[#00B050]' : isLost(r) ? 'bg-red-100 text-[#D83A3A]' : 'bg-sky-100 text-[#0094D9]'
+                                }`}>{r.trang_thai_thau || 'Đang theo dõi'}</span>
+                                {r.don_vi_trung_thau && <div className="text-[10px] text-slate-600 mt-1">ĐV trúng: <b>{r.don_vi_trung_thau}</b></div>}
+                              </td>
+                              <td className="py-3 px-3 align-top max-w-xs">
+                                <div className="flex items-center gap-1.5 mb-1">
+                                  <span className={`w-2.5 h-2.5 rounded-full ${lvl === 'Đỏ' ? 'bg-[#D83A3A]' : lvl === 'Vàng' ? 'bg-[#FFC000]' : 'bg-[#00B050]'}`}></span>
+                                  <span className="font-bold text-[11px]">{lvl}</span>
+                                </div>
+                                {r.dexuat_chidao && <div className="text-[11px] text-slate-600 line-clamp-2"><b>Đề xuất:</b> {r.dexuat_chidao}</div>}
+                                {r.chidao_lanhdao && <div className="text-[11px] text-[#003B7A] mt-0.5 line-clamp-2"><b>Chỉ đạo:</b> {r.chidao_lanhdao}</div>}
+                              </td>
+                              <td className="py-3 px-3 align-top text-center">
+                                <button onClick={() => { setSelectedRow(r); setChiDaoInput(r.chidao_lanhdao || ''); }}
+                                  className="px-2.5 py-1.5 bg-[#0094D9]/10 hover:bg-[#0094D9] text-[#0094D9] hover:text-white rounded-lg font-bold transition">
+                                  Chi tiết
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </main>
+
+              <footer className="bg-white border-t border-slate-200 px-6 py-3 text-[11px] text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-2 shrink-0">
+                <div>© 2026 <b>VNPT-IT | Ban KDGP - TTĐHKD</b> • Hệ thống Điều hành SXKD &amp; Quản trị Dữ liệu (Fullstack Sheets → GitHub)</div>
+                <div>Đồng bộ dữ liệu: <b className="text-[#003B7A]">{updatedAt}</b></div>
+              </footer>
             </div>
           </div>
 
@@ -773,18 +858,26 @@
 
                   <div>
                     <label className="block font-bold text-[#003B7A] mb-1.5">Ý kiến Chỉ đạo của Lãnh đạo (ghi về cột <code>chidao_lanhdao</code>):</label>
-                    <textarea rows="3" value={chiDaoInput} onChange={e => setChiDaoInput(e.target.value)}
-                      placeholder="Nhập chỉ đạo về phương án giá dự thầu, phối hợp liên danh hoặc tháo gỡ tiêu chí HSMT..."
-                      className="w-full border border-slate-300 rounded-lg p-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#0094D9]"></textarea>
+                    {canEditChiDao ? (
+                      <textarea rows="3" value={chiDaoInput} onChange={e => setChiDaoInput(e.target.value)}
+                        placeholder="Nhập chỉ đạo về phương án giá dự thầu, phối hợp liên danh hoặc tháo gỡ tiêu chí HSMT..."
+                        className="w-full border border-slate-300 rounded-lg p-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#0094D9]"></textarea>
+                    ) : (
+                      <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 min-h-[60px]">
+                        {selectedRow.chidao_lanhdao || <span className="text-slate-400 italic">Chưa có ý kiến chỉ đạo của Lãnh đạo (Chỉ L0/L1/Admin được cập nhật).</span>}
+                      </div>
+                    )}
                   </div>
                 </div>
 
                 <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
                   <button onClick={() => setSelectedRow(null)} className="px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-200">Đóng</button>
-                  <button onClick={handleSaveChiDao} disabled={savingChiDao}
-                    className="px-4 py-2 rounded-lg text-xs font-bold bg-[#003B7A] hover:bg-[#002855] text-white flex items-center gap-1.5">
-                    {savingChiDao && <i className="fa-solid fa-spinner fa-spin"></i>} Lưu chỉ đạo
-                  </button>
+                  {canEditChiDao && (
+                    <button onClick={handleSaveChiDao} disabled={savingChiDao}
+                      className="px-4 py-2 rounded-lg text-xs font-bold bg-[#003B7A] hover:bg-[#002855] text-white flex items-center gap-1.5">
+                      {savingChiDao && <i className="fa-solid fa-spinner fa-spin"></i>} Lưu chỉ đạo
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
