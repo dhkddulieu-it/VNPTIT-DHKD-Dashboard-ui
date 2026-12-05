@@ -1327,7 +1327,7 @@
                           <thead>
                             <tr className="bg-slate-50 text-[#003B7A] border-b border-slate-200">
                               <th className="py-2.5 px-3">Mã CHKD / Dự án</th>
-                              <th className="py-2.5 px-3">Hình thức cung cấp & Dự kiến chốt</th>
+                              <th className="py-2.5 px-3">Hình thức cung cấp (số tháng) & Dự kiến chốt</th>
                               <th className="py-2.5 px-3">Giai đoạn / Ngâm</th>
                               <th className="py-2.5 px-3 text-right">Ngân sách</th>
                               <th className="py-2.5 px-3 text-right">Win%</th>
@@ -1339,11 +1339,12 @@
                             {detailGroup.openDeals.map((d, i) => {
                               const winForecast = getDealForecastValue(d);
                               const currentYearForecast = parseVnNumber(d._forecast);
-                              const soakDays = Math.round(parseVnNumber(d.songay_trangthai)); // Số ngày ngâm: không lấy số thập phân
-                              const supplyMonths = Math.round(parseVnNumber(d.tgian_cc)); // Số tháng cung cấp: không lấy số thập phân
+                              const soakDays = Math.round(parseVnNumber(d.songay_trangthai));
+                              const supplyMonths = Math.round(parseVnNumber(d.tgian_cc));
                               const hinhThucLabel = d.hinhthuc_cungcap || '—';
                               const monthPart = supplyMonths > 0 ? ` (${supplyMonths}T)` : '';
                               const dueDateLabel = d.thang_dukienchot || d.thang || '—';
+                              const hasPoc = normalizeVnText(d.co_poc) === 'có'; // Kiểm tra co_poc = Có
                         
                               return (
                                 <tr key={d.ma_chkd || i} className="hover:bg-sky-50/40">
@@ -1355,6 +1356,11 @@
                                   <td className="py-2.5 px-3">
                                     <div className="font-semibold text-slate-700">{hinhThucLabel}{monthPart}</div>
                                     <div className="text-[11px] text-slate-500 mt-0.5">Dự kiến chốt: {dueDateLabel}</div>
+                                    {hasPoc && (
+                                      <span className="inline-block mt-1 px-1.5 py-0.5 bg-emerald-100 text-[#00B050] rounded font-bold text-[10px]">
+                                        Có POC
+                                      </span>
+                                    )}
                                   </td>
                                   <td className="py-2.5 px-3">
                                     <div>{d.trangthai_pipeline || '—'}</div>
