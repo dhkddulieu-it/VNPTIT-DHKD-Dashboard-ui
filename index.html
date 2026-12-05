@@ -45,7 +45,7 @@
     // ================== CẤU HÌNH KẾT NỐI ==================
     const GAS_API_URL = "https://script.google.com/macros/s/AKfycby6E6r6KhZ54J6by2s1PF8MqtOSJu74GcyqO4GsFnSwWd-GmDScZFrS5Brq0IwXlO1N/exec";
     const STORAGE_KEY_USER = "vnpt_dhkd_user_v1";
-    const STORAGE_KEY_TOKEN = "vnpt_dhkd_token_v1"; // Khóa lưu Token dùng chung cho cả 8 trang HTML
+    const STORAGE_KEY_TOKEN = "vnpt_dhkd_token_v1";
     const STORAGE_KEY_SXKD_CACHE = "vnpt_dhkd_sxkd_cache_v1";
 
     function VnptLogo({ size = "sm" }) {
@@ -63,7 +63,6 @@
       );
     }
 
-    // Dữ liệu mẫu (chỉ chạy khi GAS_API_URL để trống)
     const DEMO_SXKD = [
       { thang: "10/2026", ma_tinh: "QNH", nhomspdv_code: "ATTT", luong_spdv: "B,C", plo_code: "", dt_kh_luyke: 4151.70, dt_kh_thang: 831.51, dt_th_luyke: 24933.55, dt_th_thang: 1082.41 },
       { thang: "10/2026", ma_tinh: "QNH", nhomspdv_code: "CNNT", luong_spdv: "B,C", plo_code: "", dt_kh_luyke: 890.33, dt_kh_thang: 139.33, dt_th_luyke: 132.33, dt_th_thang: 4.11 },
@@ -72,23 +71,56 @@
     ];
 
     const DEMO_PIPELINE = [
-      { ma_tinh: "QNH", ma_chkd: "CHKD-QNH-007", nhomspdv_code: "GOV+DLTM", plo_code: "PLO_CSDLDANGANH", ten_spdv: "VNPT DMIT", ten_duan: "Tạo lập, xây dựng, cập nhật CSDL ngành Công thương", ten_khachhang: "Sở Công thương", ngay_dukienchot: "2026-11-01", thang: "11/2026", trang_thai: "OPEN", trangthai_pipeline: "3. Triển khai thử nghiệm/POC", songay_trangthai: 88, tile_thang: 40, ngansach_duan: 10000, doanhthu_dubao: 4000 },
-      { ma_tinh: "QNH", ma_chkd: "CHKD-QNH-002", nhomspdv_code: "GOV+DLTM", plo_code: "PLO_CSDLDANGANH", ten_spdv: "VNPT DMIT", ten_duan: "Tạo lập, xây dựng, cập nhật CSDL ngành Nội vụ", ten_khachhang: "Sở Nội vụ", ngay_dukienchot: "2026-07-01", thang: "07/2026", trang_thai: "CLOSED", trangthai_pipeline: "10. Hỗ trợ sau bán hàng", songay_trangthai: 0, tile_thang: 100, ngansach_duan: 9581.87, doanhthu_dubao: 9582 },
-      { ma_tinh: "THA", ma_chkd: "CHKD-THA-003", nhomspdv_code: "GOV+DLTM", plo_code: "PLO_HANHCHINHSO", ten_spdv: "VNPT ICS", ten_duan: "Xây dựng và triển khai hệ thống đài truyền thanh thông minh", ten_khachhang: "Sở KH&CN THA", ngay_dukienchot: "2026-12-15", thang: "12/2026", trang_thai: "OPEN", trangthai_pipeline: "4. Hình thành cơ hội khả thi (dự toán)", songay_trangthai: 15, tile_thang: 60, ngansach_duan: 118000, doanhthu_dubao: 70800 }
+      { ma_tinh: "QNH", ma_chkd: "CHKD-QNH-007", nhomspdv_code: "GOV+DLTM", plo_code: "PLO_CSDLDANGANH", ten_spdv: "VNPT DMIT", ten_duan: "Tạo lập, xây dựng, cập nhật CSDL ngành Công thương", ten_khachhang: "Sở Công thương", thang_dukienchot: "11/2026", hinhthuc_cungcap: "Dự án đầu tư", tgian_cc: 1, trang_thai: "OPEN", trangthai_pipeline: "3. Triển khai thử nghiệm/POC", songay_trangthai: 88, tile_thang: 40, ngansach_duan: 10000, doanhthu_dubao: 4000 },
+      { ma_tinh: "QNH", ma_chkd: "CHKD-QNH-002", nhomspdv_code: "GOV+DLTM", plo_code: "PLO_CSDLDANGANH", ten_spdv: "VNPT DMIT", ten_duan: "Tạo lập, xây dựng, cập nhật CSDL ngành Nội vụ", ten_khachhang: "Sở Nội vụ", thang_dukienchot: "07/2026", hinhthuc_cungcap: "Thuê dịch vụ", tgian_cc: 12, trang_thai: "CLOSED", trangthai_pipeline: "10. Hỗ trợ sau bán hàng", songay_trangthai: 0, tile_thang: 100, ngansach_duan: 9581.87, doanhthu_dubao: 9582 },
+      { ma_tinh: "THA", ma_chkd: "CHKD-THA-003", nhomspdv_code: "GOV+DLTM", plo_code: "PLO_HANHCHINHSO", ten_spdv: "VNPT ICS", ten_duan: "Xây dựng và triển khai hệ thống đài truyền thanh thông minh", ten_khachhang: "Sở KH&CN THA", thang_dukienchot: "12/2026", hinhthuc_cungcap: "Mua sắm thiết bị", tgian_cc: 1, trang_thai: "OPEN", trangthai_pipeline: "4. Hình thành cơ hội khả thi (dự toán)", songay_trangthai: 15, tile_thang: 60, ngansach_duan: 118000, doanhthu_dubao: 70800 }
     ];
 
-    // ================== HELPER ĐỊNH DẠNG & TÍNH TOÁN 6 KPI ==================
+    const DEMO_CONTRACTS = [
+      { ma_tinh: "THA", ma_hopdong: "HD-THA-02", ma_chkd: "CHKD-THA-099", nhomspdv_code: "GOV+DLTM", plo_code: "PLO_CONGCHUCSO", loai_hd: "Thuê dịch vụ", thoi_gian_cc: 12, dt_con_phaithu: 6000, thang_dubao_dthu: "08/2026" }
+    ];
+
+    // ================== HELPER ĐỊNH DẠNG & PARSE AN TOÀN ==================
     const fmt = (n, dec = 0) => Number(n || 0).toLocaleString('vi-VN', { minimumFractionDigits: dec, maximumFractionDigits: dec });
 
-    function parseMonthOrder(mmYYYY) {
-      const p = String(mmYYYY || '').split('/');
-      if (p.length !== 2) return 0;
-      return parseInt(p[1], 10) * 100 + parseInt(p[0], 10);
+    // Chuẩn hóa số tiền VN (xử lý an toàn dấu . nghìn và dấu , thập phân)
+    function parseVnNumber(raw) {
+      if (raw === null || raw === undefined || raw === '') return 0;
+      if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
+
+      let s = String(raw).trim().replace(/[^\d.,-]/g, '');
+      if (!s || s === '-' || s === '.' || s === ',') return 0;
+
+      const hasDot = s.includes('.');
+      const hasComma = s.includes(',');
+
+      if (hasDot && hasComma) {
+        s = s.lastIndexOf(',') > s.lastIndexOf('.')
+          ? s.replace(/\./g, '').replace(',', '.')
+          : s.replace(/,/g, '');
+      } else if (hasComma) {
+        const commaCount = (s.match(/,/g) || []).length;
+        s = commaCount > 1 ? s.replace(/,/g, '') : s.replace(',', '.');
+      } else if (hasDot) {
+        const dotCount = (s.match(/\./g) || []).length;
+        const afterDot = s.split('.')[1] || '';
+        if (dotCount > 1 || (dotCount === 1 && afterDot.length === 3)) {
+          s = s.replace(/\./g, '');
+        }
+      }
+
+      const num = parseFloat(s);
+      return Number.isFinite(num) ? num : 0;
     }
 
-    function parseYear(mmYYYY) {
-      const p = String(mmYYYY || '').split('/');
-      return p.length === 2 ? parseInt(p[1], 10) : 0;
+    // Chuẩn hóa tỷ lệ (0.65, 65 hoặc "65%") -> hệ số 0..1
+    function parseRate(raw) {
+      if (raw === null || raw === undefined || raw === '') return 0;
+      const num = typeof raw === 'number'
+        ? raw
+        : parseFloat(String(raw).replace('%', '').replace(',', '.').trim());
+      if (!Number.isFinite(num) || num <= 0) return 0;
+      return num > 1 ? num / 100 : num;
     }
 
     function normalizeVnText(str) {
@@ -98,132 +130,155 @@
         .trim();
     }
 
-    // Hàm lấy giá trị dự báo của 1 deal OPEN (ưu tiên cột AF doanhthu_dubao)
+    // Trả về mã thứ tự YYYYMM để sắp xếp/lọc kỳ (VD: "10/2026" -> 202610)
+    function parseMonthOrder(val) {
+      if (!val) return 0;
+      const s = String(val).trim();
+      const mmYYYY = s.match(/^(\d{1,2})\s*\/\s*(\d{4})$/);
+      if (mmYYYY) return parseInt(mmYYYY[2], 10) * 100 + parseInt(mmYYYY[1], 10);
+
+      const d = new Date(s);
+      if (!Number.isNaN(d.getTime())) {
+        return d.getFullYear() * 100 + (d.getMonth() + 1);
+      }
+      return 0;
+    }
+
+    // Trả về năm (YYYY) từ chuỗi MM/YYYY hoặc ngày tháng
+    function parseYear(val) {
+      const ord = parseMonthOrder(val);
+      return ord > 0 ? Math.floor(ord / 100) : 0;
+    }
+
+    // Trả về tháng (1..12) từ chuỗi MM/YYYY hoặc ngày tháng
+    function parseMonth1To12(val) {
+      const ord = parseMonthOrder(val);
+      if (ord <= 0) return 0;
+      const m = ord % 100;
+      return m >= 1 && m <= 12 ? m : 0;
+    }
+
+    // ================== TÍNH DỰ BÁO & 6 KPI ==================
     function getDealForecastValue(p) {
       const directForecast = parseVnNumber(p.doanhthu_dubao);
       if (directForecast > 0) return directForecast;
-    
+
       const budget = parseVnNumber(p.ngansach_duan);
       const rate = parseRate(p.tile_thang ?? p.winrate);
       return budget > 0 && rate > 0 ? budget * rate : 0;
     }
 
-    // Tính dự báo doanh thu từ 07_QUANLY_HOPDONG bám trực tiếp mốc thang_dubao_dthu
+    // Dự báo từ 07_QUANLY_HOPDONG bám mốc thang_dubao_dthu & loai_hd
     function calcContractForecast(contractRows, selectedOrder, selectedYear) {
       let contractForecast = 0;
-    
+      const selectedMonth = selectedOrder ? (selectedOrder % 100) : 0;
+
       (contractRows || []).forEach(c => {
         const remainingVal = parseVnNumber(c.dt_con_phaithu);
         if (remainingVal <= 0) return;
-    
-        // Lấy trực tiếp mốc điểm rơi dự báo doanh thu (thang_dubao_dthu)
+
         const startYear = parseYear(c.thang_dubao_dthu);
-        const startMonth = parseMonthOrder(c.thang_dubao_dthu); // 1..12
+        const startMonth = parseMonth1To12(c.thang_dubao_dthu);
         if (!startYear || !startMonth) return;
-    
+
         const loaiText = normalizeVnText(c.loai_hd);
         const isLease = loaiText.includes('thuê');
         const isOneTime = loaiText.includes('đầu tư') || loaiText.includes('mua sắm') || !isLease;
-    
+
         if (isOneTime && !isLease) {
-          // Ghi nhận 1 lần đúng tại tháng/năm của thang_dubao_dthu
           const matchYear = !selectedYear || startYear === selectedYear;
-          const matchMonth = !selectedOrder || startMonth >= selectedOrder;
+          const matchMonth = !selectedMonth || startMonth >= selectedMonth;
           if (matchYear && matchMonth) {
             contractForecast += remainingVal;
           }
           return;
         }
-    
-        // Phân bổ đều theo thoi_gian_cc bắt đầu từ thang_dubao_dthu
+
         const months = Math.max(1, parseInt(c.thoi_gian_cc, 10) || 12);
         const monthlyAmount = remainingVal / months;
-    
+
         for (let i = 0; i < months; i++) {
           const absMonth = (startYear * 12 + (startMonth - 1)) + i;
           const yr = Math.floor(absMonth / 12);
           const mo = (absMonth % 12) + 1;
-    
+
           const matchYear = !selectedYear || yr === selectedYear;
-          const matchMonth = !selectedOrder || mo >= selectedOrder;
+          const matchMonth = !selectedMonth || mo >= selectedMonth;
           if (matchYear && matchMonth) {
             contractForecast += monthlyAmount;
           }
         }
       });
-    
+
       return contractForecast;
     }
 
-    // Tính openForecast từ 03_PIPELINE_DUAN bám mốc thang_dukienchot & hinhthuc_cungcap
+    // Dự báo từ 03_PIPELINE_DUAN (OPEN) bám mốc thang_dukienchot & hinhthuc_cungcap
     function calcOpenForecast(pipeRows, contractedChkdSet, selectedOrder, selectedYear) {
       let openBudget = 0;
       let openCount = 0;
       let openForecast = 0;
       const openDeals = [];
-    
+      const selectedMonth = selectedOrder ? (selectedOrder % 100) : 0;
+
       (pipeRows || []).forEach(p => {
         const st = String(p.trang_thai || '').toUpperCase().trim();
         if (st !== 'OPEN') return;
-    
+
         const chkdCode = String(p.ma_chkd || '').trim().toUpperCase();
         const budget = parseVnNumber(p.ngansach_duan);
-    
+
         openCount += 1;
         openBudget += budget;
-    
-        // Loại trừ ma_chkd đã xuất hiện trong 07_QUANLY_HOPDONG để không đếm trùng
+
+        // Loại trừ deal đã xuất hiện trong 07_QUANLY_HOPDONG để chống đếm trùng
         if (chkdCode && contractedChkdSet.has(chkdCode)) return;
-    
+
         const forecastVal = getDealForecastValue(p);
         if (forecastVal <= 0) return;
-    
+
         const startYear = parseYear(p.thang_dukienchot);
-        const startMonth = parseMonthOrder(p.thang_dukienchot); // 1..12
+        const startMonth = parseMonth1To12(p.thang_dukienchot);
         if (!startYear || !startMonth) return;
-    
+
         const hinhThuc = normalizeVnText(p.hinhthuc_cungcap);
         const isLease = hinhThuc.includes('thuê');
         const isOneTime = hinhThuc.includes('đầu tư') || hinhThuc.includes('mua sắm') || !isLease;
-    
+
         let dealAllocatedInPeriod = 0;
-    
+
         if (isOneTime && !isLease) {
-          // Ghi nhận 1 lần đúng tại thang_dukienchot
           const matchYear = !selectedYear || startYear === selectedYear;
-          const matchMonth = !selectedOrder || startMonth >= selectedOrder;
+          const matchMonth = !selectedMonth || startMonth >= selectedMonth;
           if (matchYear && matchMonth) {
             dealAllocatedInPeriod = forecastVal;
           }
         } else {
-          // Hình thức "thuê": phân bổ đều theo cột O (tgian_cc) bắt đầu từ thang_dukienchot
           const months = Math.max(1, parseInt(p.tgian_cc, 10) || 12);
           const monthlyAmount = forecastVal / months;
-    
+
           for (let i = 0; i < months; i++) {
             const absMonth = (startYear * 12 + (startMonth - 1)) + i;
             const yr = Math.floor(absMonth / 12);
             const mo = (absMonth % 12) + 1;
-    
+
             const matchYear = !selectedYear || yr === selectedYear;
-            const matchMonth = !selectedOrder || mo >= selectedOrder;
+            const matchMonth = !selectedMonth || mo >= selectedMonth;
             if (matchYear && matchMonth) {
               dealAllocatedInPeriod += monthlyAmount;
             }
           }
         }
-    
+
         openForecast += dealAllocatedInPeriod;
-        if (dealAllocatedInPeriod > 0) {
-          openDeals.push({ ...p, _forecast: dealAllocatedInPeriod });
-        }
+        openDeals.push({ ...p, _forecast: dealAllocatedInPeriod });
       });
-    
+
       openDeals.sort((a, b) => b._forecast - a._forecast);
       return { openBudget, openCount, openForecast, openDeals };
     }
 
-    function calcSixKpis(sxkdRows, pipeRows, selectedOrder, selectedYear) {
+    function calcSixKpis(sxkdRows, pipeRows, contractRows, selectedOrder, selectedYear) {
       let kh = 0;
       let th = 0;
 
@@ -231,9 +286,9 @@
         const ord = parseMonthOrder(r.thang);
         const yr = parseYear(r.thang);
         if (!selectedYear || yr === selectedYear) {
-          kh += Number(r.dt_kh_thang || 0);
+          kh += parseVnNumber(r.dt_kh_thang);
           if (!selectedOrder || (ord > 0 && ord <= selectedOrder)) {
-            th += Number(r.dt_th_thang || 0);
+            th += parseVnNumber(r.dt_th_thang);
           }
         }
       });
@@ -246,7 +301,7 @@
 
       let totalPipeVal = 0, totalPipeCount = 0;
       let closedBudget = 0, closedCount = 0;
-    
+
       (pipeRows || []).forEach(p => {
         const budget = parseVnNumber(p.ngansach_duan);
         const st = String(p.trang_thai || '').toUpperCase().trim();
@@ -258,25 +313,20 @@
         }
       });
 
-      // 1. Tính openForecast (03_PIPELINE_DUAN)
       const { openBudget, openCount, openForecast, openDeals } = calcOpenForecast(
         pipeRows, contractedChkdSet, selectedOrder, selectedYear
       );
-    
-      // 2. Tính contractForecast (07_QUANLY_HOPDONG)
       const contractForecast = calcContractForecast(contractRows, selectedOrder, selectedYear);
-    
-      // 3. KPI 5: Tổng dự báo & % Dự kiến hoàn thành
+
       const totalForecast = openForecast + contractForecast;
       const totalProjected = th + totalForecast;
       const htPct = kh > 0 ? (th / kh) * 100 : (th > 0 ? 100 : 0);
       const projPct = kh > 0 ? (totalProjected / kh) * 100 : (totalProjected > 0 ? 100 : 0);
 
-      // 4. KPI 6: Phủ phễu & Net Gap
       const gap = Math.max(0, kh - th);
       const netGap = Math.max(0, gap - totalForecast);
       const coverage = gap > 0 ? (openBudget + contractForecast) / gap : ((openBudget + contractForecast) > 0 ? 9.9 : 0);
-    
+
       return {
         kh, th, htPct, gap,
         totalPipeVal, totalPipeCount,
@@ -369,7 +419,7 @@
                   <th className="py-2.5 px-3 font-bold text-right">KPI 2: Tổng Pipeline</th>
                   <th className="py-2.5 px-3 font-bold text-right">KPI 3: Deal OPEN</th>
                   <th className="py-2.5 px-3 font-bold text-right">KPI 4: Deal CLOSED</th>
-                  <th className="py-2.5 px-3 font-bold text-right">KPI 5: Dự báo (% DK HT)</th>
+                  <th className="py-2.5 px-3 font-bold text-right">KPI 5: Tổng Dự báo (% DK HT)</th>
                   <th className="py-2.5 px-3 font-bold text-right">KPI 6: Phủ phễu / Net Gap</th>
                 </tr>
               </thead>
@@ -399,7 +449,7 @@
                       <div className="text-[10px] text-slate-500">{r.closedCount} deal thắng</div>
                     </td>
                     <td className="py-2.5 px-3 text-right">
-                      <div className="font-bold text-[#0094D9]">{fmt(r.openForecast)}</div>
+                      <div className="font-bold text-[#0094D9]">{fmt(r.totalForecast)}</div>
                       <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${
                         r.projPct >= 100 ? 'bg-emerald-100 text-[#00B050]' : r.projPct >= 85 ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-[#D83A3A]'
                       }`}>
@@ -423,7 +473,7 @@
       );
     }
 
-    // ================== MÀN HÌNH ĐĂNG NHẬP (EMAIL + MÃ PIN) ==================
+    // ================== MÀN HÌNH ĐĂNG NHẬP ==================
     function LoginModal({ onLogin, loading, errorMsg }) {
       const [email, setEmail] = useState("");
       const [pin, setPin] = useState("");
@@ -502,24 +552,22 @@
 
       const [sxkdData, setSxkdData] = useState(() => (cachedInit && Array.isArray(cachedInit.sxkd)) ? cachedInit.sxkd : []);
       const [pipeData, setPipeData] = useState(() => (cachedInit && Array.isArray(cachedInit.pipeline)) ? cachedInit.pipeline : []);
+      const [contractData, setContractData] = useState(() => (cachedInit && Array.isArray(cachedInit.contracts)) ? cachedInit.contracts : []);
       const [updatedAt, setUpdatedAt] = useState(() => cachedInit ? (cachedInit.updatedAt || "") : "");
       const [loading, setLoading] = useState(false);
       const [authError, setAuthError] = useState("");
 
-      // Bộ lọc Header
       const [fThang, setFThang] = useState("");
       const [fTinh, setFTinh] = useState("ALL");
       const [fNhom, setFNhom] = useState("ALL");
       const [fLuong, setFLuong] = useState("ALL");
       const [fPlo, setFPlo] = useState("ALL");
 
-      // Chế độ bảng Tầng 4
       const [groupBy, setGroupBy] = useState("ma_tinh");
       const [quickTab, setQuickTab] = useState("ALL");
       const [search, setSearch] = useState("");
       const [detailGroup, setDetailGroup] = useState(null);
 
-      // 1. Đăng nhập bằng Email + PIN -> Lấy Token
       const handleLogin = async (email, pin) => {
         setLoading(true);
         setAuthError("");
@@ -532,6 +580,7 @@
             setUser(demoUser);
             setSxkdData(DEMO_SXKD);
             setPipeData(DEMO_PIPELINE);
+            setContractData(DEMO_CONTRACTS);
             setUpdatedAt("Chế độ dữ liệu mẫu");
             return;
           }
@@ -558,7 +607,6 @@
         }
       };
 
-      // 2. Tải dữ liệu bằng Token
       const fetchData = async (activeToken, activeEmail, forceRefresh = false) => {
         if (!activeToken) return;
         setLoading(true);
@@ -585,12 +633,21 @@
           setUser(json.user);
           const nextSxkd = Array.isArray(json.sxkd) ? json.sxkd : [];
           const nextPipe = Array.isArray(json.pipeline) ? json.pipeline : [];
+          // Hỗ trợ cả tên key contracts hoặc hopdong từ GAS API
+          const nextContracts = Array.isArray(json.contracts) ? json.contracts : (Array.isArray(json.hopdong) ? json.hopdong : []);
           const nextUpdated = json.updatedAt || '';
+
           setSxkdData(nextSxkd);
           setPipeData(nextPipe);
+          setContractData(nextContracts);
           setUpdatedAt(nextUpdated);
           try {
-            localStorage.setItem(cacheKey, JSON.stringify({ sxkd: nextSxkd, pipeline: nextPipe, updatedAt: nextUpdated }));
+            localStorage.setItem(cacheKey, JSON.stringify({
+              sxkd: nextSxkd,
+              pipeline: nextPipe,
+              contracts: nextContracts,
+              updatedAt: nextUpdated
+            }));
           } catch (e) {}
         } catch (err) {
           if (!sxkdData.length) setAuthError("Lỗi kết nối GAS API: " + err.message);
@@ -599,7 +656,6 @@
         }
       };
 
-      // 3. Đăng xuất -> Hủy Token
       const handleLogout = () => {
         if (GAS_API_URL && token) {
           fetch(`${GAS_API_URL}?action=logout&token=${encodeURIComponent(token)}`).catch(() => {});
@@ -610,33 +666,34 @@
         setUser(null);
         setSxkdData([]);
         setPipeData([]);
+        setContractData([]);
       };
 
       useEffect(() => {
         if (token && user && user.email) fetchData(token, user.email, false);
       }, []);
 
-      // Tự động tìm tháng mới nhất có dữ liệu thực hiện (bọc chống undefined)
       const filterOpts = useMemo(() => {
         const safeSxkd = Array.isArray(sxkdData) ? sxkdData : [];
         const safePipe = Array.isArray(pipeData) ? pipeData : [];
+        const safeContracts = Array.isArray(contractData) ? contractData : [];
 
         const thangs = [...new Set(safeSxkd.map(r => r.thang).filter(Boolean))]
           .sort((a, b) => parseMonthOrder(b) - parseMonthOrder(a));
 
         const actualThangs = [...new Set(
-          safeSxkd.filter(r => Number(r.dt_th_thang || 0) > 0).map(r => r.thang).filter(Boolean)
+          safeSxkd.filter(r => parseVnNumber(r.dt_th_thang) > 0).map(r => r.thang).filter(Boolean)
         )].sort((a, b) => parseMonthOrder(b) - parseMonthOrder(a));
 
         return {
           thang: thangs,
           latestActualThang: actualThangs[0] || thangs[0] || "",
-          tinh: [...new Set([...safeSxkd.map(r => r.ma_tinh), ...safePipe.map(r => r.ma_tinh)].filter(Boolean))].sort(),
-          nhom: [...new Set([...safeSxkd.map(r => r.nhomspdv_code), ...safePipe.map(r => r.nhomspdv_code)].filter(Boolean))].sort(),
+          tinh: [...new Set([...safeSxkd.map(r => r.ma_tinh), ...safePipe.map(r => r.ma_tinh), ...safeContracts.map(c => c.ma_tinh)].filter(Boolean))].sort(),
+          nhom: [...new Set([...safeSxkd.map(r => r.nhomspdv_code), ...safePipe.map(r => r.nhomspdv_code), ...safeContracts.map(c => c.nhomspdv_code)].filter(Boolean))].sort(),
           luong: [...new Set(safeSxkd.map(r => r.luong_spdv).filter(Boolean))].sort(),
-          plo: [...new Set([...safeSxkd.map(r => r.plo_code), ...safePipe.map(r => r.plo_code)].filter(Boolean))].sort()
+          plo: [...new Set([...safeSxkd.map(r => r.plo_code), ...safePipe.map(r => r.plo_code), ...safeContracts.map(c => c.plo_code)].filter(Boolean))].sort()
         };
-      }, [sxkdData, pipeData]);
+      }, [sxkdData, pipeData, contractData]);
 
       useEffect(() => {
         if (!fThang && filterOpts.latestActualThang) setFThang(filterOpts.latestActualThang);
@@ -666,13 +723,23 @@
         });
       }, [pipeData, fTinh, fNhom, fPlo]);
 
+      const filteredContracts = useMemo(() => {
+        const safeContracts = Array.isArray(contractData) ? contractData : [];
+        return safeContracts.filter(c => {
+          if (fTinh !== "ALL" && c.ma_tinh !== fTinh) return false;
+          if (fNhom !== "ALL" && c.nhomspdv_code !== fNhom) return false;
+          if (fPlo !== "ALL" && c.plo_code !== fPlo) return false;
+          return true;
+        });
+      }, [contractData, fTinh, fNhom, fPlo]);
+
       const kpis = useMemo(
-        () => calcSixKpis(baseSxkd, filteredPipe, selectedOrder, selectedYear),
-        [baseSxkd, filteredPipe, selectedOrder, selectedYear]
+        () => calcSixKpis(baseSxkd, filteredPipe, filteredContracts, selectedOrder, selectedYear),
+        [baseSxkd, filteredPipe, filteredContracts, selectedOrder, selectedYear]
       );
 
       const buildGroupRows = (fieldKey, sortByField = 'th') => {
-        const sxMap = {}, piMap = {}, keys = new Set();
+        const sxMap = {}, piMap = {}, ctMap = {}, keys = new Set();
         baseSxkd.forEach(r => {
           const k = r[fieldKey] || '(Chưa phân loại)';
           keys.add(k);
@@ -683,9 +750,14 @@
           keys.add(k);
           (piMap[k] ||= []).push(p);
         });
+        filteredContracts.forEach(c => {
+          const k = c[fieldKey] || '(Chưa phân loại)';
+          keys.add(k);
+          (ctMap[k] ||= []).push(c);
+        });
 
         const rows = [...keys].map(k => {
-          const metrics = calcSixKpis(sxMap[k] || [], piMap[k] || [], selectedOrder, selectedYear);
+          const metrics = calcSixKpis(sxMap[k] || [], piMap[k] || [], ctMap[k] || [], selectedOrder, selectedYear);
           const row = { key: k, ...metrics };
           row.scenario = classifyScenario(row);
           return row;
@@ -695,9 +767,9 @@
         return rows.sort((a, b) => b.netGap - a.netGap || b.kh - a.kh);
       };
 
-      const ttpRows = useMemo(() => buildGroupRows('ma_tinh', 'th'), [baseSxkd, filteredPipe, selectedOrder, selectedYear]);
-      const ploRows = useMemo(() => buildGroupRows('plo_code', 'th'), [baseSxkd, filteredPipe, selectedOrder, selectedYear]);
-      const summaryRows = useMemo(() => buildGroupRows(groupBy, 'netGap'), [baseSxkd, filteredPipe, groupBy, selectedOrder, selectedYear]);
+      const ttpRows = useMemo(() => buildGroupRows('ma_tinh', 'th'), [baseSxkd, filteredPipe, filteredContracts, selectedOrder, selectedYear]);
+      const ploRows = useMemo(() => buildGroupRows('plo_code', 'th'), [baseSxkd, filteredPipe, filteredContracts, selectedOrder, selectedYear]);
+      const summaryRows = useMemo(() => buildGroupRows(groupBy, 'netGap'), [baseSxkd, filteredPipe, filteredContracts, groupBy, selectedOrder, selectedYear]);
 
       const visibleRows = useMemo(() => {
         return summaryRows.filter(r => {
@@ -714,12 +786,12 @@
         baseSxkd.forEach(r => {
           const yr = parseYear(r.thang);
           const ord = parseMonthOrder(r.thang);
-          const m = parseInt(String(r.thang || '').split('/')[0], 10);
+          const m = parseMonth1To12(r.thang);
 
           if (m >= 1 && m <= 12 && (!selectedYear || yr === selectedYear)) {
-            khArr[m - 1] += Number(r.dt_kh_thang || 0);
+            khArr[m - 1] += parseVnNumber(r.dt_kh_thang);
             if (!selectedOrder || (ord > 0 && ord <= selectedOrder)) {
-              thArr[m - 1] += Number(r.dt_th_thang || 0);
+              thArr[m - 1] += parseVnNumber(r.dt_th_thang);
             }
           }
         });
@@ -943,10 +1015,13 @@
                   }`}>
                     <div className="text-[11px] font-bold text-slate-500 uppercase">KPI 5 • Dự báo & DK HT</div>
                     <div className="mt-1.5 flex items-baseline gap-1">
-                      <span className="text-2xl font-extrabold text-[#0094D9]">{fmt(kpis.openForecast)}</span>
+                      <span className="text-2xl font-extrabold text-[#0094D9]">{fmt(kpis.totalForecast)}</span>
                       <span className="text-xs text-slate-400">tr</span>
                     </div>
-                    <div className="text-[11px] text-slate-500 mt-1">
+                    <div className="text-[11px] text-slate-500 mt-1 truncate">
+                      Pipeline: <b>{fmt(kpis.openForecast)}</b> · HĐ: <b>{fmt(kpis.contractForecast)}</b>
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">
                       Dự kiến HT: <b className={kpis.projPct >= 100 ? 'text-[#00B050]' : 'text-[#D83A3A]'}>{fmt(kpis.projPct, 1)}%</b>
                     </div>
                   </div>
@@ -1071,7 +1146,7 @@
                           <th className="py-3 px-3 font-bold text-right">Gap cần bù</th>
                           <th className="py-3 px-3 font-bold text-right">Deal Mở (OPEN)</th>
                           <th className="py-3 px-3 font-bold text-right">Deal Đóng (CLOSED)</th>
-                          <th className="py-3 px-3 font-bold text-right">Dự báo OPEN</th>
+                          <th className="py-3 px-3 font-bold text-right">Tổng Dự báo</th>
                           <th className="py-3 px-3 font-bold text-right">Dự kiến HT (%)</th>
                           <th className="py-3 px-3 font-bold text-right">Net Gap / Phủ phễu</th>
                           <th className="py-3 px-3 font-bold">Kịch bản Chỉ đạo</th>
@@ -1099,7 +1174,8 @@
                               <div className="text-[10px] text-slate-500">{r.closedCount} deal</div>
                             </td>
                             <td className="py-3 px-3 text-right">
-                              <div className="font-bold text-[#0094D9]">{fmt(r.openForecast)}</div>
+                              <div className="font-bold text-[#0094D9]">{fmt(r.totalForecast)}</div>
+                              <div className="text-[10px] text-slate-400">OPEN: {fmt(r.openForecast)} · HĐ: {fmt(r.contractForecast)}</div>
                             </td>
                             <td className="py-3 px-3 text-right">
                               <span className={`px-2 py-0.5 rounded-full font-bold text-[11px] ${
@@ -1163,7 +1239,7 @@
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
                     <div><span className="text-slate-400">TH LK / KH 12T:</span><b className="block text-sm text-[#003B7A] mt-0.5">{fmt(detailGroup.th)} / {fmt(detailGroup.kh)} tr</b></div>
                     <div><span className="text-slate-400">Gap cần bù:</span><b className="block text-sm text-[#D83A3A] mt-0.5">{fmt(detailGroup.gap)} tr</b></div>
-                    <div><span className="text-slate-400">Dự báo OPEN:</span><b className="block text-sm text-[#0094D9] mt-0.5">{fmt(detailGroup.openForecast)} tr ({detailGroup.openCount} deal)</b></div>
+                    <div><span className="text-slate-400">Tổng Dự báo:</span><b className="block text-sm text-[#0094D9] mt-0.5">{fmt(detailGroup.totalForecast)} tr (OPEN: {fmt(detailGroup.openForecast)} · HĐ: {fmt(detailGroup.contractForecast)})</b></div>
                     <div><span className="text-slate-400">Dự kiến HT / Net Gap:</span><b className="block text-sm mt-0.5">{fmt(detailGroup.projPct, 1)}% • Thiếu {fmt(detailGroup.netGap)} tr</b></div>
                   </div>
 
@@ -1199,19 +1275,19 @@
                                 <td className="py-2.5 px-3">
                                   <div className="font-bold text-slate-800">{d.ma_chkd}</div>
                                   <div className="text-slate-600">{d.ten_duan}</div>
-                                  <div className="text-[11px] text-slate-400">{d.ten_khachhang} • Dự kiến chốt: {d.thang || d.ngay_dukienchot || '—'}</div>
+                                  <div className="text-[11px] text-slate-400">{d.ten_khachhang} • Dự kiến chốt: {d.thang_dukienchot || d.thang || '—'}</div>
                                 </td>
                                 <td className="py-2.5 px-3">
                                   <div>{d.trangthai_pipeline || '—'}</div>
-                                  {Number(d.songay_trangthai) > 30 && (
+                                  {parseVnNumber(d.songay_trangthai) > 30 && (
                                     <span className="inline-block mt-1 px-1.5 py-0.5 bg-red-100 text-[#D83A3A] rounded font-bold text-[10px]">
-                                      Ngâm {d.songay_trangthai} ngày
+                                      Ngâm {parseVnNumber(d.songay_trangthai)} ngày
                                     </span>
                                   )}
                                 </td>
-                                <td className="py-2.5 px-3 text-right font-medium">{fmt(d.ngansach_duan)}</td>
-                                <td className="py-2.5 px-3 text-right">{fmt(d.tile_thang)}%</td>
-                                <td className="py-2.5 px-3 text-right font-bold text-[#0094D9]">{fmt(calcDealForecast(d))}</td>
+                                <td className="py-2.5 px-3 text-right font-medium">{fmt(parseVnNumber(d.ngansach_duan))}</td>
+                                <td className="py-2.5 px-3 text-right">{fmt(parseVnNumber(d.tile_thang))}%</td>
+                                <td className="py-2.5 px-3 text-right font-bold text-[#0094D9]">{fmt(d._forecast ?? getDealForecastValue(d))}</td>
                               </tr>
                             ))}
                           </tbody>
