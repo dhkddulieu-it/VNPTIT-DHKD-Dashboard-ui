@@ -172,10 +172,10 @@
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
               <h3 className="text-sm font-bold text-[#003B7A] uppercase tracking-wide">
-                Phễu Tiến trình Cơ hội Kinh doanh (Đơn vị: Triệu đồng)
+                Phễu Tiến trình Cơ hội Kinh doanh (Đơn vị: TrĐ)
               </h3>
               <p className="text-xs text-slate-500">
-                Hiển thị đầy đủ danh mục tiến trình chuẩn (Master_Data) • Bấm vào từng mũi tên để lọc bảng chi tiết
+                Hiển thị theo 12 bước Pipeline • Bấm vào từng mũi tên để lọc bảng chi tiết
               </p>
             </div>
 
@@ -792,7 +792,7 @@
               <div className="flex items-center justify-between gap-4 pb-2 min-w-0">
                 <div className="min-w-0 shrink-0">
                   <div className="text-[11px] font-bold uppercase tracking-wider text-[#0094D9]">
-                    PHẦN 3 • 03_PIPELINE_DUAN & 04_LICHSU_PIPELINE
+                    PHẦN 3 • 03_PIPELINE_DUAN & 04_LICHSU_PIPELINE (DL từ 34 link TTP có ngày hình thành CHKD từ 2026)
                   </div>
                   <h1 className="text-lg font-extrabold text-[#003B7A] leading-tight">
                     Cơ hội Kinh doanh (Pipeline) & Kiểm soát SLA
@@ -917,13 +917,13 @@
                       <span className="text-xs text-slate-500">tr ({kpis.totalCount} deal)</span>
                     </div>
                     <div className="mt-1 text-[11px] text-slate-500">
-                      Mở: <b>{kpis.openCount}</b> • Thắng: <b className="text-[#00B050]">{kpis.closedCount}</b> • Thua: <b className="text-[#D83A3A]">{kpis.lostCount}</b>
+                      Mở: <b>{kpis.openCount}</b> • Chốt: <b className="text-[#00B050]">{kpis.closedCount}</b> • Thua: <b className="text-[#D83A3A]">{kpis.lostCount}</b>
                     </div>
                   </div>
 
                   <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#0094D9]">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold text-slate-500 uppercase">Phễu OPEN / Dự báo</span>
+                      <span className="text-[11px] font-bold text-slate-500 uppercase">Phễu deal mở / Dự báo</span>
                       <span className="w-7 h-7 rounded-lg bg-[#0094D9]/10 text-[#0094D9] flex items-center justify-center text-xs"><i className="fa-solid fa-funnel-dollar"></i></span>
                     </div>
                     <div className="mt-2 flex items-baseline gap-1.5">
@@ -1000,7 +1000,7 @@
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <ChartBox
                     id="chartTopTtp"
-                    title="Top 10 Địa bàn (TTP) theo Phễu OPEN & Dự báo (tr)"
+                    title="Top 10 Địa bàn (TTP) theo Phễu OPEN & Dự báo (trđ)"
                     subtitle="Xếp hạng các địa bàn trọng điểm đang gánh doanh thu dự báo lớn nhất"
                     badge="Top 10 TTP"
                     type="bar"
@@ -1012,7 +1012,7 @@
                   />
                   <ChartBox
                     id="chartPlo"
-                    title="Cơ cấu Pipeline OPEN theo PLO (tr)"
+                    title="Cơ cấu Pipeline OPEN theo PLO (trđ)"
                     subtitle="Phân bổ Ngân sách mở & Dự báo theo từng đơn vị chủ trì sản phẩm (PLO)"
                     badge="Theo PLO"
                     type="bar"
@@ -1066,7 +1066,7 @@
                           <tr className="text-[#003B7A] uppercase text-[10px] border-b border-slate-200">
                             <th className="py-2.5 px-3 font-bold">{summaryTab === "TTP" ? "Địa bàn (TTP)" : "Mã PLO"}</th>
                             <th className="py-2.5 px-3 font-bold text-right">Tổng Deal</th>
-                            <th className="py-2.5 px-3 font-bold text-right">Deal OPEN</th>
+                            <th className="py-2.5 px-3 font-bold text-right">Deal Mở</th>
                             <th className="py-2.5 px-3 font-bold text-right">Ngân sách mở (tr)</th>
                             <th className="py-2.5 px-3 font-bold text-right">Dự báo Weighted (tr)</th>
                             <th className="py-2.5 px-3 font-bold text-right">Đã chốt CLOSED (tr)</th>
@@ -1185,7 +1185,7 @@
                       <table className="w-full text-left border-collapse text-xs">
                         <thead>
                           <tr className="bg-slate-50 text-[#003B7A] uppercase text-[11px] border-b border-slate-200">
-                            <th className="py-3 px-3 font-bold">Địa bàn / Mã CHKD</th>
+                            <th className="py-3 px-3 font-bold w-36 break-words" >Địa bàn / Mã CHKD</th>
                             <th className="py-3 px-3 font-bold">Dự án / Khách hàng / SPDV</th>
                             <th className="py-3 px-3 font-bold">Giai đoạn & Ngâm</th>
                             <th className="py-3 px-3 font-bold text-right">Ngân sách / Dự báo</th>
@@ -1202,7 +1202,7 @@
                             const stUpper = String(d.trang_thai || '').toUpperCase();
                             return (
                               <tr key={d.ma_chkd || idx} className="hover:bg-sky-50/40 transition">
-                                <td className="py-3 px-3 align-top whitespace-nowrap">
+                                <td className="py-3 px-3 align-top w-56 break-words">
                                   <span className="inline-block px-2 py-0.5 rounded bg-[#003B7A] text-white font-bold text-[10px] mb-1">{d.ma_tinh}</span>
                                   <div className="font-bold text-slate-800">{d.ma_chkd}</div>
                                   <span className={`inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold ${
