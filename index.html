@@ -284,7 +284,11 @@
         }
     
         openForecast += dealAllocatedInPeriod;
-        openDeals.push({ ...p, _forecast: dealAllocatedInPeriod });
+        openDeals.push({
+          ...p,
+          _winForecast: forecastVal,        // Dự báo theo Winrate (toàn gói)
+          _forecast: dealAllocatedInPeriod   // Dự báo phân bổ vào năm hiện tại (theo logic đã chốt)
+        });
       });
     
       openDeals.sort((a, b) => b._forecast - a._forecast);
@@ -1327,29 +1331,38 @@
                               <th className="py-2.5 px-3 text-right">Ngân sách</th>
                               <th className="py-2.5 px-3 text-right">Win%</th>
                               <th className="py-2.5 px-3 text-right">Dự báo</th>
+                              <th className="py-2.5 px-3 text-right">Dự báo năm {selectedYear || 2026}</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
-                            {detailGroup.openDeals.map((d, i) => (
-                              <tr key={d.ma_chkd || i} className="hover:bg-sky-50/40">
-                                <td className="py-2.5 px-3">
-                                  <div className="font-bold text-slate-800">{d.ma_chkd}</div>
-                                  <div className="text-slate-600">{d.ten_duan}</div>
-                                  <div className="text-[11px] text-slate-400">{d.ten_khachhang} • Dự kiến chốt: {d.thang_dukienchot || d.thang || '—'}</div>
-                                </td>
-                                <td className="py-2.5 px-3">
-                                  <div>{d.trangthai_pipeline || '—'}</div>
-                                  {parseVnNumber(d.songay_trangthai) > 30 && (
-                                    <span className="inline-block mt-1 px-1.5 py-0.5 bg-red-100 text-[#D83A3A] rounded font-bold text-[10px]">
-                                      Ngâm {parseVnNumber(d.songay_trangthai)} ngày
-                                    </span>
-                                  )}
-                                </td>
-                                <td className="py-2.5 px-3 text-right font-medium">{fmt(parseVnNumber(d.ngansach_duan))}</td>
-                                <td className="py-2.5 px-3 text-right">{fmt(parseVnNumber(d.tile_thang))}%</td>
-                                <td className="py-2.5 px-3 text-right font-bold text-[#0094D9]">{fmt(d._forecast ?? getDealForecastValue(d))}</td>
-                              </tr>
-                            ))}
+                            {detailGroup.openDeals.map((d, i) => {
+                              const winForecast = getDealForecastValue(d);
+                              const currentYearForecast = parseVnNumber(d._forecast);
+                            
+                              return (
+                                <tr key={d.ma_chkd || i} className="hover:bg-sky-50/40">
+                                  <td className="py-2.5 px-3">
+                                    <div className="font-bold text-slate-800">{d.ma_chkd}</div>
+                                    <div className="text-slate-600">{d.ten_duan}</div>
+                                    <div className="text-[11px] text-slate-400">
+                                      {d.ten_khachhang} • {d.hinhthuc_cungcap || '—'}{d.tgian_cc ? ` (${d.tgian_cc}T)` : ''} • Dự kiến chốt: {d.thang_dukienchot || d.thang || '—'}
+                                    </div>
+                                  </td>
+                                  <td className="py-2.5 px-3">
+                                    <div>{d.trangthai_pipeline || '—'}</div>
+                                    {parseVnNumber(d.songay_trangthai) > 30 && (
+                                      <span className="inline-block mt-1 px-1.5 py-0.5 bg-red-100 text-[#D83A3A] rounded font-bold text-[10px]">
+                                        Ngâm {parseVnNumber(d.songay_trangthai)} ngày
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="py-2.5 px-3 text-right font-medium">{fmt(parseVnNumber(d.ngansach_duan))}</td>
+                                  <td className="py-2.5 px-3 text-right">{fmt(parseVnNumber(d.tile_thang))}%</td>
+                                  <td className="py-2.5 px-3 text-right font-semibold text-slate-700">{fmt(winForecast)}</td>
+                                  <td className="py-2.5 px-3 text-right font-bold text-[#0094D9]">{fmt(currentYearForecast)}</td>
+                                </tr>
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>
