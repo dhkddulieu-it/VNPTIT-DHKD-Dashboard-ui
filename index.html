@@ -1117,45 +1117,62 @@
                       heightClass="h-72"
                       data={chartTrend12MData}
                       options={{
-                        responsive: true, maintainAspectRatio: false,
-                        plugins: { legend: { position: 'top' } },
-                        scales: { y: { beginAtZero: true } }
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                          legend: { position: 'top' },
+                          tooltip: {
+                            callbacks: {
+                              label: (ctx) => `${ctx.dataset.label}: ${fmt(ctx.parsed.y, 2)} tr`
+                            }
+                          }
+                        },
+                        scales: {
+                          y: {
+                            beginAtZero: true,
+                            ticks: {
+                              callback: (value) => fmt(value, 2)
+                            }
+                          }
+                        }
                       }}
                     />
                   </div>
+                
                   <div className="lg:col-span-7">
-                    <div className="lg:col-span-7">
-                      <ChartBox
-                        id="chart34Ttp"
-                        title="Xếp hạng 34 TTP theo % Hoàn thành KH giảm dần"
-                        subtitle={`TH lũy kế + Dự báo vs KH 12 tháng đến ${fThang || 'kỳ mới nhất'}`}
-                        type="bar"
-                        heightClass="h-72"
-                        data={chart34TtpData}
-                        options={{
-                          responsive: true,
-                          maintainAspectRatio: false,
-                          plugins: {
-                            legend: { position: 'top' },
-                            tooltip: {
-                              callbacks: {
-                                label: (ctx) => `${ctx.dataset.label}: ${fmt(ctx.parsed.y)} tr`
-                              }
-                            }
-                          },
-                          scales: {
-                            x: {
-                              stacked: true,
-                              ticks: { autoSkip: false, maxRotation: 60, minRotation: 45, font: { size: 10 } }
-                            },
-                            y: {
-                              stacked: true,
-                              beginAtZero: true
+                    <ChartBox
+                      id="chart34Ttp"
+                      title="Xếp hạng 34 TTP theo % Hoàn thành KH giảm dần"
+                      subtitle={`TH lũy kế + Dự báo vs KH 12 tháng đến ${fThang || 'kỳ mới nhất'}`}
+                      type="bar"
+                      heightClass="h-72"
+                      data={chart34TtpData}
+                      options={{
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                          legend: { position: 'top' },
+                          tooltip: {
+                            callbacks: {
+                              label: (ctx) => `${ctx.dataset.label}: ${fmt(ctx.parsed.y, 2)} tr`
                             }
                           }
-                        }}
-                      />
-                    </div>
+                        },
+                        scales: {
+                          x: {
+                            stacked: true,
+                            ticks: { autoSkip: false, maxRotation: 60, minRotation: 45, font: { size: 10 } }
+                          },
+                          y: {
+                            stacked: true,
+                            beginAtZero: true,
+                            ticks: {
+                              callback: (value) => fmt(value, 2)
+                            }
+                          }
+                        }
+                      }}
+                    />
                   </div>
                 </div>
 
@@ -1347,8 +1364,8 @@
                         <table className="w-full text-left border-collapse text-xs">
                           <thead>
                             <tr className="bg-slate-50 text-[#003B7A] border-b border-slate-200">
-                              <th className="py-2.5 px-3 w-68">Mã CHKD / Dự án</th>
-                              <th className="py-2.5 px-3 w-32">Hình thức cung cấp & Dự kiến chốt</th>
+                              <th className="py-2.5 px-3 w-56">Mã CHKD / Dự án</th>
+                              <th className="py-2.5 px-3 w-44">Hình thức cung cấp & Dự kiến chốt</th>
                               <th className="py-2.5 px-3">Giai đoạn / Ngâm</th>
                               <th className="py-2.5 px-3 text-right whitespace-nowrap w-28">Ngân sách</th>
                               <th className="py-2.5 px-3 text-right whitespace-nowrap w-16">Win%</th>
@@ -1372,12 +1389,12 @@
                         
                               return (
                                 <tr key={d.ma_chkd || i} className="hover:bg-sky-50/40 align-top">
-                                  <td className="py-2.5 px-3 w-68 break-words">
+                                  <td className="py-2.5 px-3 w-56 break-words">
                                     <div className="font-bold text-slate-800">{d.ma_chkd}</div>
                                     <div className="text-slate-600 text-[11px] leading-snug mt-0.5">{d.ten_duan}</div>
                                     <div className="text-[11px] text-slate-400 mt-0.5">{d.ten_khachhang}</div>
                                   </td>
-                                  <td className="py-2.5 px-3 w-32 break-words">
+                                  <td className="py-2.5 px-3 w-44 break-words">
                                     <div className="font-semibold text-slate-700 leading-snug">{hinhThucLabel}{monthPart}</div>
                                     <div className="text-[11px] text-slate-500 mt-0.5">Dự kiến chốt: {dueDateLabel}</div>
                                     {hasPoc && (
