@@ -168,23 +168,105 @@
       return budget > 0 && rate > 0 ? budget * rate : 0;
     }
 
+    
+
+    // Dự báo từ 03_PIPELINE_DUAN (OPEN) — có fallback an toàn nếu GAS chưa trả đủ cột
+    function calcOpenForecast(pipeRows, contractedChkdSet, selectedOrder, selectedYear) {
+      let openBudget = 0;
+      let openCount = 0;
+      let openForecast = 0;
+      const openDeals = [];
+      const selectedMonth = selectedOrder ? (selectedOrder % 100) : 0;
+      const fallbackYear = selectedYear || new Date().getFullYear();
+    
+      (pipeRows || []).forEach(p => {
+        const st = String(p.trang_thai || '').toUpperCase().trim();
+        if (st !== 'OPEN') return;
+    
+        const chkdCode = String(p.ma_chkd || '').trim().toUpperCase();
+        const budget = parseVnNumber(p.ngansach_duan);
+    
+        openCount += 1;
+        openBudget += budget;
+    
+        // Loại trừ deal đã xuất hiện trong 07_QUANLY_HOPDONG để chống đếm trùng
+        if (chkdCode && contractedChkdSet.has(chkdCode)) return;
+    
+        const forecastVal = getDealForecastValue(p);
+        if (forecastVal <= 0) return;
+    
+        // Ưu tiên thang_dukienchot -> ngay_dukienchot -> thang -> fallback cuối năm chọn
+        const periodRaw = p.thang_dukienchot || p.ngay_dukienchot || p.thang;
+        let startYear = parseYear(periodRaw);
+        let startMonth = parseMonth1To12(periodRaw);
+    
+        if (!startYear || !startMonth) {
+          startYear = fallbackYear;
+          startMonth = 12; // Mặc định tính vào cuối năm chọn nếu chưa điền ngày chốt
+        }
+    
+        const hinhThuc = normalizeVnText(p.hinhthuc_cungcap);
+        const isLease = hinhThuc.includes('thuê');
+        const isOneTime = hinhThuc.includes('đầu tư') || hinhThuc.includes('mua sắm') || !isLease;
+    
+        let dealAllocatedInPeriod = 0;
+    
+        if (isOneTime && !isLease) {
+          // Ghi nhận 1 lần đúng tại mốc dự kiến chốt
+          const matchYear = !selectedYear || startYear === selectedYear;
+          const matchMonth = !selectedMonth || startMonth >= selectedMonth;
+          if (matchYear && matchMonth) {
+            dealAllocatedInPeriod = forecastVal;
+          }
+        } else {
+          // Hình thức "thuê": phân bổ đều theo tgian_cc bắt đầu từ thang_dukienchot
+          const months = Math.max(1, parseInt(p.tgian_cc, 10) || 12);
+          const monthlyAmount = forecastVal / months;
+    
+          for (let i = 0; i < months; i++) {
+            const absMonth = (startYear * 12 + (startMonth - 1)) + i;
+            const yr = Math.floor(absMonth / 12);
+            const mo = (absMonth % 12) + 1;
+    
+            const matchYear = !selectedYear || yr === selectedYear;
+            const matchMonth = !selectedMonth || mo >= selectedMonth;
+            if (matchYear && matchMonth) {
+              dealAllocatedInPeriod += monthlyAmount;
+            }
+          }
+        }
+    
+        openForecast += dealAllocatedInPeriod;
+        openDeals.push({ ...p, _forecast: dealAllocatedInPeriod });
+      });
+    
+      openDeals.sort((a, b) => b._forecast - a._forecast);
+      return { openBudget, openCount, openForecast, openDeals };
+    }
+    
     // Dự báo từ 07_QUANLY_HOPDONG bám mốc thang_dubao_dthu & loai_hd
     function calcContractForecast(contractRows, selectedOrder, selectedYear) {
       let contractForecast = 0;
       const selectedMonth = selectedOrder ? (selectedOrder % 100) : 0;
-
+      const fallbackYear = selectedYear || new Date().getFullYear();
+    
       (contractRows || []).forEach(c => {
         const remainingVal = parseVnNumber(c.dt_con_phaithu);
         if (remainingVal <= 0) return;
-
-        const startYear = parseYear(c.thang_dubao_dthu);
-        const startMonth = parseMonth1To12(c.thang_dubao_dthu);
-        if (!startYear || !startMonth) return;
-
+    
+        const periodRaw = c.thang_dubao_dthu || c.ngaydukien_bangiao;
+        let startYear = parseYear(periodRaw);
+        let startMonth = parseMonth1To12(periodRaw);
+    
+        if (!startYear || !startMonth) {
+          startYear = fallbackYear;
+          startMonth = 12;
+        }
+    
         const loaiText = normalizeVnText(c.loai_hd);
         const isLease = loaiText.includes('thuê');
         const isOneTime = loaiText.includes('đầu tư') || loaiText.includes('mua sắm') || !isLease;
-
+    
         if (isOneTime && !isLease) {
           const matchYear = !selectedYear || startYear === selectedYear;
           const matchMonth = !selectedMonth || startMonth >= selectedMonth;
@@ -193,15 +275,15 @@
           }
           return;
         }
-
+    
         const months = Math.max(1, parseInt(c.thoi_gian_cc, 10) || 12);
         const monthlyAmount = remainingVal / months;
-
+    
         for (let i = 0; i < months; i++) {
           const absMonth = (startYear * 12 + (startMonth - 1)) + i;
           const yr = Math.floor(absMonth / 12);
           const mo = (absMonth % 12) + 1;
-
+    
           const matchYear = !selectedYear || yr === selectedYear;
           const matchMonth = !selectedMonth || mo >= selectedMonth;
           if (matchYear && matchMonth) {
@@ -209,73 +291,8 @@
           }
         }
       });
-
+    
       return contractForecast;
-    }
-
-    // Dự báo từ 03_PIPELINE_DUAN (OPEN) bám mốc thang_dukienchot & hinhthuc_cungcap
-    function calcOpenForecast(pipeRows, contractedChkdSet, selectedOrder, selectedYear) {
-      let openBudget = 0;
-      let openCount = 0;
-      let openForecast = 0;
-      const openDeals = [];
-      const selectedMonth = selectedOrder ? (selectedOrder % 100) : 0;
-
-      (pipeRows || []).forEach(p => {
-        const st = String(p.trang_thai || '').toUpperCase().trim();
-        if (st !== 'OPEN') return;
-
-        const chkdCode = String(p.ma_chkd || '').trim().toUpperCase();
-        const budget = parseVnNumber(p.ngansach_duan);
-
-        openCount += 1;
-        openBudget += budget;
-
-        // Loại trừ deal đã xuất hiện trong 07_QUANLY_HOPDONG để chống đếm trùng
-        if (chkdCode && contractedChkdSet.has(chkdCode)) return;
-
-        const forecastVal = getDealForecastValue(p);
-        if (forecastVal <= 0) return;
-
-        const startYear = parseYear(p.thang_dukienchot);
-        const startMonth = parseMonth1To12(p.thang_dukienchot);
-        if (!startYear || !startMonth) return;
-
-        const hinhThuc = normalizeVnText(p.hinhthuc_cungcap);
-        const isLease = hinhThuc.includes('thuê');
-        const isOneTime = hinhThuc.includes('đầu tư') || hinhThuc.includes('mua sắm') || !isLease;
-
-        let dealAllocatedInPeriod = 0;
-
-        if (isOneTime && !isLease) {
-          const matchYear = !selectedYear || startYear === selectedYear;
-          const matchMonth = !selectedMonth || startMonth >= selectedMonth;
-          if (matchYear && matchMonth) {
-            dealAllocatedInPeriod = forecastVal;
-          }
-        } else {
-          const months = Math.max(1, parseInt(p.tgian_cc, 10) || 12);
-          const monthlyAmount = forecastVal / months;
-
-          for (let i = 0; i < months; i++) {
-            const absMonth = (startYear * 12 + (startMonth - 1)) + i;
-            const yr = Math.floor(absMonth / 12);
-            const mo = (absMonth % 12) + 1;
-
-            const matchYear = !selectedYear || yr === selectedYear;
-            const matchMonth = !selectedMonth || mo >= selectedMonth;
-            if (matchYear && matchMonth) {
-              dealAllocatedInPeriod += monthlyAmount;
-            }
-          }
-        }
-
-        openForecast += dealAllocatedInPeriod;
-        openDeals.push({ ...p, _forecast: dealAllocatedInPeriod });
-      });
-
-      openDeals.sort((a, b) => b._forecast - a._forecast);
-      return { openBudget, openCount, openForecast, openDeals };
     }
 
     function calcSixKpis(sxkdRows, pipeRows, contractRows, selectedOrder, selectedYear) {
