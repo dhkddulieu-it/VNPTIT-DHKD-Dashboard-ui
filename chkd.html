@@ -105,6 +105,95 @@
       return m ? parseInt(m[1], 10) : Number.MAX_SAFE_INTEGER;
     };
 
+    // Chuẩn hóa ngày về timestamp (ms) và định dạng DD/MM/YYYY
+    function parseDateMs(val) {
+      if (!val) return null;
+      if (val instanceof Date && !Number.isNaN(val.getTime())) {
+        return new Date(val.getFullYear(), val.getMonth(), val.getDate()).getTime();
+      }
+      const s = String(val).trim();
+      const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+      if (dmy) {
+        return new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1])).getTime();
+      }
+      const iso = s.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})/);
+      if (iso) {
+        return new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3])).getTime();
+      }
+      const dt = new Date(s);
+      return Number.isNaN(dt.getTime()) ? null : new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime();
+    }
+
+    function formatShortDate(val) {
+      if (!val) return '';
+      if (val instanceof Date && !Number.isNaN(val.getTime())) {
+        const dd = String(val.getDate()).padStart(2, '0');
+        const mm = String(val.getMonth() + 1).padStart(2, '0');
+        return `${dd}/${mm}/${val.getFullYear()}`;
+      }
+      const ms = parseDateMs(val);
+      if (ms !== null) {
+        const d = new Date(ms);
+        return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+      }
+      return String(val).trim();
+    }
+
+    // Suy diễn ngay_out_buoc = ngay_vao_buoc gần nhất của bước tiếp theo theo từng ma_chkd
+    function enrichPipelineHistory(historyRows, referenceMs = Date.now()) {
+      const grouped = new Map();
+
+      (historyRows || []).forEach((row, idx) => {
+        const key = String(row.ma_chkd || '').trim().toUpperCase();
+        if (!key) return;
+        if (!grouped.has(key)) grouped.set(key, []);
+        grouped.get(key).push({
+          ...row,
+          _origIdx: idx,
+          _inMs: parseDateMs(row.ngay_vao_buoc)
+        });
+      });
+
+      const result = [];
+      grouped.forEach(items => {
+        // Sắp xếp tăng dần theo ngay_vao_buoc; trùng ngày giữ thứ tự dòng gốc
+        items.sort((a, b) => {
+          if (a._inMs === null && b._inMs === null) return a._origIdx - b._origIdx;
+          if (a._inMs === null) return 1;
+          if (b._inMs === null) return -1;
+          return a._inMs - b._inMs || a._origIdx - b._origIdx;
+        });
+
+        for (let i = 0; i < items.length; i++) {
+          const cur = items[i];
+          const next = items[i + 1] || null;
+          const explicitOutMs = parseDateMs(cur.ngay_out_buoc);
+          const nextInMs = next && next._inMs !== null ? next._inMs : null;
+          const outMs = nextInMs !== null ? nextInMs : explicitOutMs;
+
+          const endForCalc = outMs !== null ? outMs : referenceMs;
+          const computedStayDays = cur._inMs !== null
+            ? Math.max(0, Math.round((endForCalc - cur._inMs) / 86400000))
+            : (cur.so_ngay_o_stage_cu !== '' && cur.so_ngay_o_stage_cu != null ? Number(cur.so_ngay_o_stage_cu) : null);
+
+          const slaStd = Number(cur.sla_chuan || 0);
+          const computedSlaDiff = (computedStayDays !== null && slaStd > 0)
+            ? (computedStayDays - slaStd)
+            : Number(cur.chenhlech_sla || 0);
+
+          result.push({
+            ...cur,
+            _inLabel: cur._inMs !== null ? formatShortDate(new Date(cur._inMs)) : (cur.ngay_vao_buoc || '—'),
+            _outLabel: outMs !== null ? formatShortDate(new Date(outMs)) : (cur.ngay_out_buoc ? formatShortDate(cur.ngay_out_buoc) : 'Hiện tại'),
+            _stayDays: computedStayDays,
+            _slaDiff: computedSlaDiff
+          });
+        }
+      });
+
+      return result;
+    }
+
     function isSlipped(d) {
       if (String(d.trang_thai || '').toUpperCase() !== 'OPEN') return false;
       if (!d.ngay_dukienchot) return false;
@@ -411,6 +500,9 @@
 
       const canEditChiDao = ['ADMIN', 'L0', 'L1'].includes(String(user?.role || '').toUpperCase());
 
+      // Chuẩn hóa lịch sử chuyển bước: tính ngay_out_buoc = ngay_vao_buoc gần nhất của bước tiếp theo
+      const enrichedHistory = useMemo(() => enrichPipelineHistory(history), [history]);
+
       // 1. Đăng nhập bằng Email + PIN -> Nhận Token
       const handleLogin = async (email, pin) => {
         setLoading(true);
@@ -609,19 +701,19 @@
       }, [baseFilteredDeals, quickTab, search]);
 
       const filteredHistory = useMemo(() => {
-        const safeHistory = Array.isArray(history) ? history : [];
-        const dealIds = new Set(baseFilteredDeals.map(d => d.ma_chkd));
+        const dealIds = new Set(baseFilteredDeals.map(d => String(d.ma_chkd || '').trim().toUpperCase()));
         const hasMainFilter = fTinh !== "ALL" || fNhom !== "ALL" || fLuong !== "ALL" || fPlo !== "ALL" || fTrangThai !== "ALL" || fStage !== "ALL";
-        return safeHistory.filter(h => {
-          if (hasMainFilter && !dealIds.has(h.ma_chkd)) return false;
+        return enrichedHistory.filter(h => {
+          const code = String(h.ma_chkd || '').trim().toUpperCase();
+          if (hasMainFilter && !dealIds.has(code)) return false;
           if (search.trim()) {
             const q = search.toLowerCase();
-            const hay = `${h.log_id} ${h.ma_chkd} ${h.stage_pipeline} ${h.nguoi_cap_nhat} ${h.lydo_lost}`.toLowerCase();
+            const hay = `${h.log_id} ${h.ma_chkd} ${h.stage_pipeline} ${h.nguoi_cap_nhat} ${h.lydo_lost} ${h.ghi_chu_chuyen_buoc}`.toLowerCase();
             if (!hay.includes(q)) return false;
           }
           return true;
         });
-      }, [history, baseFilteredDeals, fTinh, fNhom, fLuong, fPlo, fTrangThai, fStage, search]);
+      }, [enrichedHistory, baseFilteredDeals, fTinh, fNhom, fLuong, fPlo, fTrangThai, fStage, search]);
 
       // TẦNG 1: 6 KPI TRỌNG TÂM
       const kpis = useMemo(() => {
@@ -725,8 +817,9 @@
 
       const selectedTimeline = useMemo(() => {
         if (!selectedDeal) return [];
-        return (Array.isArray(history) ? history : []).filter(h => h.ma_chkd === selectedDeal.ma_chkd);
-      }, [selectedDeal, history]);
+        const targetCode = String(selectedDeal.ma_chkd || '').trim().toUpperCase();
+        return enrichedHistory.filter(h => String(h.ma_chkd || '').trim().toUpperCase() === targetCode);
+      }, [selectedDeal, enrichedHistory]);
 
       const navItems = [
         { id: 'p1', label: 'Tổng quan SXKD', icon: 'fa-chart-line', href: 'index.html' },
@@ -1185,7 +1278,7 @@
                       <table className="w-full text-left border-collapse text-xs">
                         <thead>
                           <tr className="bg-slate-50 text-[#003B7A] uppercase text-[11px] border-b border-slate-200">
-                            <th className="py-3 px-3 font-bold w-36 break-words" >Địa bàn / Mã CHKD</th>
+                            <th className="py-3 px-3 font-bold w-36 break-words">Địa bàn / Mã CHKD</th>
                             <th className="py-3 px-3 font-bold">Dự án / Khách hàng / SPDV</th>
                             <th className="py-3 px-3 font-bold">Giai đoạn & Ngâm</th>
                             <th className="py-3 px-3 font-bold text-right">Ngân sách <br />/ Dự báo</th>
@@ -1273,16 +1366,17 @@
                           {pagedRows.length === 0 ? (
                             <tr><td colSpan="7" className="py-8 text-center text-slate-400">Không có nhật ký chuyển bước.</td></tr>
                           ) : pagedRows.map((h, i) => {
-                            const over = Number(h.chenhlech_sla || 0);
+                            const over = Number(h._slaDiff || 0);
+                            const stayLabel = h._stayDays !== null ? fmt(h._stayDays, 0) : (h.so_ngay_o_stage_cu ?? '—');
                             return (
                               <tr key={h.log_id || i} className="hover:bg-sky-50/40">
                                 <td className="py-2.5 px-3"><div className="font-bold text-[#003B7A]">{h.ma_chkd}</div><div className="text-[10px] text-slate-400">{h.log_id}</div></td>
                                 <td className="py-2.5 px-3 font-semibold">{h.stage_pipeline}</td>
-                                <td className="py-2.5 px-3 whitespace-nowrap">{h.ngay_vao_buoc} → {h.ngay_out_buoc || 'Hiện tại'}</td>
-                                <td className="py-2.5 px-3 text-right font-semibold">{h.so_ngay_o_stage_cu} / {h.sla_chuan} ngày</td>
+                                <td className="py-2.5 px-3 whitespace-nowrap">{h._inLabel} → {h._outLabel}</td>
+                                <td className="py-2.5 px-3 text-right font-semibold">{stayLabel} / {h.sla_chuan} ngày</td>
                                 <td className="py-2.5 px-3 text-right">
                                   <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${over > 0 ? 'bg-red-100 text-[#D83A3A]' : 'bg-emerald-100 text-[#00B050]'}`}>
-                                    {over > 0 ? `+${over} ngày` : `${over} ngày`}
+                                    {over > 0 ? `+${fmt(over, 0)} ngày` : `${fmt(over, 0)} ngày`}
                                   </span>
                                 </td>
                                 <td className="py-2.5 px-3">{h.nguoi_cap_nhat || '—'}</td>
@@ -1356,17 +1450,20 @@
                       <div className="p-3 bg-slate-50 rounded-lg text-slate-400">Chưa có bản ghi lịch sử cho mã {selectedDeal.ma_chkd}.</div>
                     ) : (
                       <div className="space-y-1.5">
-                        {selectedTimeline.map((h, i) => (
-                          <div key={i} className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
-                            <div>
-                              <div className="font-bold text-slate-800">{h.stage_pipeline}</div>
-                              <div className="text-[10px] text-slate-500">{h.ngay_vao_buoc} → {h.ngay_out_buoc || 'Hiện tại'} • PIC: {h.nguoi_cap_nhat || '—'}</div>
+                        {selectedTimeline.map((h, i) => {
+                          const stayLabel = h._stayDays !== null ? fmt(h._stayDays, 0) : (h.so_ngay_o_stage_cu ?? '—');
+                          return (
+                            <div key={i} className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+                              <div>
+                                <div className="font-bold text-slate-800">{h.stage_pipeline}</div>
+                                <div className="text-[10px] text-slate-500">{h._inLabel} → {h._outLabel} • PIC: {h.nguoi_cap_nhat || '—'}</div>
+                              </div>
+                              <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${Number(h._slaDiff) > 0 ? 'bg-red-100 text-[#D83A3A]' : 'bg-emerald-100 text-[#00B050]'}`}>
+                                {stayLabel}d / SLA {h.sla_chuan}d
+                              </span>
                             </div>
-                            <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${Number(h.chenhlech_sla) > 0 ? 'bg-red-100 text-[#D83A3A]' : 'bg-emerald-100 text-[#00B050]'}`}>
-                              {h.so_ngay_o_stage_cu}d / SLA {h.sla_chuan}d
-                            </span>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </div>
