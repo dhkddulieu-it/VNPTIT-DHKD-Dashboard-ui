@@ -130,6 +130,27 @@
         .trim();
     }
 
+    // Định dạng ngày ngắn gọn DD/MM/YYYY cho ngày vào giai đoạn
+    function formatShortDate(val) {
+      if (!val) return '';
+      if (val instanceof Date && !Number.isNaN(val.getTime())) {
+        const dd = String(val.getDate()).padStart(2, '0');
+        const mm = String(val.getMonth() + 1).padStart(2, '0');
+        const yyyy = val.getFullYear();
+        return `${dd}/${mm}/${yyyy}`;
+      }
+      const s = String(val).trim();
+      const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+      if (dmy) {
+        return `${String(dmy[1]).padStart(2, '0')}/${String(dmy[2]).padStart(2, '0')}/${dmy[3]}`;
+      }
+      const iso = s.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})/);
+      if (iso) {
+        return `${String(iso[3]).padStart(2, '0')}/${String(iso[2]).padStart(2, '0')}/${iso[1]}`;
+      }
+      return s;
+    }
+
     // Trả về mã thứ tự YYYYMM để sắp xếp/lọc kỳ (VD: "10/2026" -> 202610)
     function parseMonthOrder(val) {
       if (!val) return 0;
@@ -1327,7 +1348,7 @@
                           <thead>
                             <tr className="bg-slate-50 text-[#003B7A] border-b border-slate-200">
                               <th className="py-2.5 px-3">Mã CHKD / Dự án</th>
-                              <th className="py-2.5 px-3">Hình thức cung cấp (số tháng) & Dự kiến chốt</th>
+                              <th className="py-2.5 px-3">Hình thức cung cấp & Dự kiến chốt</th>
                               <th className="py-2.5 px-3">Giai đoạn / Ngâm</th>
                               <th className="py-2.5 px-3 text-right">Ngân sách</th>
                               <th className="py-2.5 px-3 text-right">Win%</th>
@@ -1363,6 +1384,28 @@
                                     )}
                                   </td>
                                   <td className="py-2.5 px-3">
+                                    {(() => {
+                                      const stageDate = formatShortDate(d.ngay_trangthai || d.ngay_vao_trangthai);
+                                      return (
+                                        <td className="py-2.5 px-3">
+                                          <div className="font-medium text-slate-700">{d.trangthai_pipeline || '—'}</div>
+                                          {(stageDate || soakDays > 30) && (
+                                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                              {stageDate && (
+                                                <span className="text-[11px] text-slate-500">
+                                                  Từ {stageDate}
+                                                </span>
+                                              )}
+                                              {soakDays > 30 && (
+                                                <span className="inline-block px-1.5 py-0.5 bg-red-100 text-[#D83A3A] rounded font-bold text-[10px]">
+                                                  Ngâm {fmt(soakDays, 0)} ngày
+                                                </span>
+                                              )}
+                                            </div>
+                                          )}
+                                        </td>
+                                      );
+                                    })()}
                                     <div>{d.trangthai_pipeline || '—'}</div>
                                     {soakDays > 30 && (
                                       <span className="inline-block mt-1 px-1.5 py-0.5 bg-red-100 text-[#D83A3A] rounded font-bold text-[10px]">
