@@ -1364,13 +1364,13 @@
                         <table className="w-full text-left border-collapse text-xs">
                           <thead>
                             <tr className="bg-slate-50 text-[#003B7A] border-b border-slate-200">
-                              <th className="py-2.5 px-3 w-60">Mã CHKD / Dự án</th>
+                              <th className="py-2.5 px-3 w-64">Mã CHKD / Dự án</th>
                               <th className="py-2.5 px-3 w-40">Hình thức cung cấp & Dự kiến chốt</th>
                               <th className="py-2.5 px-3">Giai đoạn / Ngâm</th>
                               <th className="py-2.5 px-3 text-right whitespace-nowrap w-28">Ngân sách</th>
                               <th className="py-2.5 px-3 text-right whitespace-nowrap w-16">Win%</th>
                               <th className="py-2.5 px-3 text-right whitespace-nowrap w-28">Dự báo</th>
-                              <th className="py-2.5 px-3 text-right whitespace-nowrap w-32">Dự báo năm {selectedYear || 2026}</th>
+                              <th className="py-2.5 px-3 text-right whitespace-nowrap w-28">Dự báo năm {selectedYear || 2026}</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
@@ -1389,7 +1389,7 @@
                         
                               return (
                                 <tr key={d.ma_chkd || i} className="hover:bg-sky-50/40 align-top">
-                                  <td className="py-2.5 px-3 w-60 break-words">
+                                  <td className="py-2.5 px-3 w-64 break-words">
                                     <div className="font-bold text-slate-800">{d.ma_chkd}</div>
                                     <div className="text-slate-600 text-[11px] leading-snug mt-0.5">{d.ten_duan}</div>
                                     <div className="text-[11px] text-slate-400 mt-0.5">{d.ten_khachhang}</div>
