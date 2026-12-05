@@ -1370,7 +1370,7 @@
                               <th className="py-2.5 px-3 text-right whitespace-nowrap w-28">Ngân sách</th>
                               <th className="py-2.5 px-3 text-right whitespace-nowrap w-16">Win%</th>
                               <th className="py-2.5 px-3 text-right whitespace-nowrap w-28">Dự báo</th>
-                              <th className="py-2.5 px-3 text-right whitespace-nowrap w-28">Dự báo năm {selectedYear || 2026}</th>
+                              <th className="py-2.5 px-3 text-right w-28">Dự báo năm {selectedYear || 2026}</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
@@ -1421,7 +1421,7 @@
                                   <td className="py-2.5 px-3 text-right whitespace-nowrap font-medium">{fmt(parseVnNumber(d.ngansach_duan), 2)}</td>
                                   <td className="py-2.5 px-3 text-right whitespace-nowrap">{fmt(parseVnNumber(d.tile_thang), 0)}%</td>
                                   <td className="py-2.5 px-3 text-right whitespace-nowrap font-semibold text-slate-700">{fmt(winForecast, 2)}</td>
-                                  <td className="py-2.5 px-3 text-right whitespace-nowrap font-bold text-[#0094D9]">{fmt(currentYearForecast, 2)}</td>
+                                  <td className="py-2.5 px-3 text-right font-bold text-[#0094D9]">{fmt(currentYearForecast, 2)}</td>
                                 </tr>
                               );
                             })}
