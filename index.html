@@ -1406,12 +1406,7 @@
                                         </td>
                                       );
                                     })()}
-                                    <div>{d.trangthai_pipeline || '—'}</div>
-                                    {soakDays > 30 && (
-                                      <span className="inline-block mt-1 px-1.5 py-0.5 bg-red-100 text-[#D83A3A] rounded font-bold text-[10px]">
-                                        Ngâm {fmt(soakDays, 0)} ngày
-                                      </span>
-                                    )}
+                                    
                                   </td>
                                   <td className="py-2.5 px-3 text-right font-medium">{fmt(parseVnNumber(d.ngansach_duan), 2)}</td>
                                   <td className="py-2.5 px-3 text-right">{fmt(parseVnNumber(d.tile_thang), 0)}%</td>
