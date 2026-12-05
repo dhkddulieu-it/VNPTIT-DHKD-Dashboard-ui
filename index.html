@@ -820,12 +820,42 @@
       }, [baseSxkd, selectedOrder, selectedYear]);
 
       const chart34TtpData = useMemo(() => {
-        const list = ttpRows.filter(r => r.key !== '(Chưa phân loại)').slice(0, 34);
+        const list = ttpRows
+          .filter(r => r.key !== '(Chưa phân loại)')
+          .map(r => {
+            const kh = parseVnNumber(r.kh);
+            const th = parseVnNumber(r.th);
+            const forecast = parseVnNumber(r.totalForecast ?? r.openForecast);
+            const pct = kh > 0 ? (th / kh) * 100 : (th > 0 ? 9999 : 0);
+            return { ...r, kh, th, forecast, pct };
+          })
+          .sort((a, b) => b.pct - a.pct || b.th - a.th) // Sắp xếp giảm dần theo % hoàn thành
+          .slice(0, 34);
+      
         return {
-          labels: list.map(r => r.key),
+          labels: list.map(r => `${r.key} (${fmt(r.pct, 1)}%)`),
           datasets: [
-            { label: 'TH lũy kế', data: list.map(r => r.th), backgroundColor: '#00B050', borderRadius: 3 },
-            { label: 'KH 12 tháng', data: list.map(r => r.kh), backgroundColor: '#CBD5E1', borderRadius: 3 }
+            {
+              label: 'TH lũy kế',
+              data: list.map(r => r.th),
+              backgroundColor: '#00B050',
+              borderRadius: 3,
+              stack: 'th_forecast'
+            },
+            {
+              label: 'Dự báo',
+              data: list.map(r => r.forecast),
+              backgroundColor: '#0094D9',
+              borderRadius: 3,
+              stack: 'th_forecast'
+            },
+            {
+              label: 'KH 12 tháng',
+              data: list.map(r => r.kh),
+              backgroundColor: '#CBD5E1',
+              borderRadius: 3,
+              stack: 'plan'
+            }
           ]
         };
       }, [ttpRows]);
@@ -1069,22 +1099,38 @@
                     />
                   </div>
                   <div className="lg:col-span-7">
-                    <ChartBox
-                      id="chart34Ttp"
-                      title="Xếp hạng 34 TTP theo Doanh thu Thực hiện giảm dần"
-                      subtitle={`Lũy kế thực hiện đến ${fThang || 'kỳ mới nhất'} đối chiếu KH 12 tháng`}
-                      type="bar"
-                      heightClass="h-72"
-                      data={chart34TtpData}
-                      options={{
-                        responsive: true, maintainAspectRatio: false,
-                        plugins: { legend: { position: 'top' } },
-                        scales: {
-                          x: { ticks: { autoSkip: false, maxRotation: 60, minRotation: 45, font: { size: 10 } } },
-                          y: { beginAtZero: true }
-                        }
-                      }}
-                    />
+                    <div className="lg:col-span-7">
+                      <ChartBox
+                        id="chart34Ttp"
+                        title="Xếp hạng 34 TTP theo % Hoàn thành KH giảm dần"
+                        subtitle={`TH lũy kế + Dự báo vs KH 12 tháng đến ${fThang || 'kỳ mới nhất'}`}
+                        type="bar"
+                        heightClass="h-72"
+                        data={chart34TtpData}
+                        options={{
+                          responsive: true,
+                          maintainAspectRatio: false,
+                          plugins: {
+                            legend: { position: 'top' },
+                            tooltip: {
+                              callbacks: {
+                                label: (ctx) => `${ctx.dataset.label}: ${fmt(ctx.parsed.y)} tr`
+                              }
+                            }
+                          },
+                          scales: {
+                            x: {
+                              stacked: true,
+                              ticks: { autoSkip: false, maxRotation: 60, minRotation: 45, font: { size: 10 } }
+                            },
+                            y: {
+                              stacked: true,
+                              beginAtZero: true
+                            }
+                          }
+                        }}
+                      />
+                    
                   </div>
                 </div>
 
