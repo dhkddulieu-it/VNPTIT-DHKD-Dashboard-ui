@@ -1347,7 +1347,7 @@
                         <table className="w-full text-left border-collapse text-xs">
                           <thead>
                             <tr className="bg-slate-50 text-[#003B7A] border-b border-slate-200">
-                              <th className="py-2.5 px-3">Mã CHKD / Dự án</th>
+                              <th className="py-2.5 px-3" max-w-[240px] sm:max-w-[280px]>Mã CHKD / Dự án</th>
                               <th className="py-2.5 px-3">Hình thức cung cấp & Dự kiến chốt</th>
                               <th className="py-2.5 px-3">Giai đoạn / Ngâm</th>
                               <th className="py-2.5 px-3 text-right">Ngân sách</th>
@@ -1369,8 +1369,8 @@
                         
                               return (
                                 <tr key={d.ma_chkd || i} className="hover:bg-sky-50/40">
-                                  <td className="py-2.5 px-3">
-                                    <div className="font-bold text-slate-800">{d.ma_chkd}</div>
+                                  <td className="py-2.5 px-3" max-w-[240px] sm:max-w-[280px] break-words>
+                                    <div className="font-bold text-slate-800" >{d.ma_chkd}</div>
                                     <div className="text-slate-600">{d.ten_duan}</div>
                                     <div className="text-[11px] text-slate-400">{d.ten_khachhang}</div>
                                   </td>
