@@ -91,11 +91,136 @@
       return p.length === 2 ? parseInt(p[1], 10) : 0;
     }
 
-    function calcDealForecast(p) {
-      const budget = Number(p.ngansach_duan || 0);
-      const rate = Number(p.tile_thang || 0);
-      if (budget && rate) return budget * (rate > 1 ? rate / 100 : rate);
-      return Number(p.doanhthu_dubao || 0);
+    function normalizeVnText(str) {
+      return String(str || '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    // Hàm lấy giá trị dự báo của 1 deal OPEN (ưu tiên cột AF doanhthu_dubao)
+    function getDealForecastValue(p) {
+      const directForecast = parseVnNumber(p.doanhthu_dubao);
+      if (directForecast > 0) return directForecast;
+    
+      const budget = parseVnNumber(p.ngansach_duan);
+      const rate = parseRate(p.tile_thang ?? p.winrate);
+      return budget > 0 && rate > 0 ? budget * rate : 0;
+    }
+
+    // Tính dự báo doanh thu từ 07_QUANLY_HOPDONG bám trực tiếp mốc thang_dubao_dthu
+    function calcContractForecast(contractRows, selectedOrder, selectedYear) {
+      let contractForecast = 0;
+    
+      (contractRows || []).forEach(c => {
+        const remainingVal = parseVnNumber(c.dt_con_phaithu);
+        if (remainingVal <= 0) return;
+    
+        // Lấy trực tiếp mốc điểm rơi dự báo doanh thu (thang_dubao_dthu)
+        const startYear = parseYear(c.thang_dubao_dthu);
+        const startMonth = parseMonthOrder(c.thang_dubao_dthu); // 1..12
+        if (!startYear || !startMonth) return;
+    
+        const loaiText = normalizeVnText(c.loai_hd);
+        const isLease = loaiText.includes('thuê');
+        const isOneTime = loaiText.includes('đầu tư') || loaiText.includes('mua sắm') || !isLease;
+    
+        if (isOneTime && !isLease) {
+          // Ghi nhận 1 lần đúng tại tháng/năm của thang_dubao_dthu
+          const matchYear = !selectedYear || startYear === selectedYear;
+          const matchMonth = !selectedOrder || startMonth >= selectedOrder;
+          if (matchYear && matchMonth) {
+            contractForecast += remainingVal;
+          }
+          return;
+        }
+    
+        // Phân bổ đều theo thoi_gian_cc bắt đầu từ thang_dubao_dthu
+        const months = Math.max(1, parseInt(c.thoi_gian_cc, 10) || 12);
+        const monthlyAmount = remainingVal / months;
+    
+        for (let i = 0; i < months; i++) {
+          const absMonth = (startYear * 12 + (startMonth - 1)) + i;
+          const yr = Math.floor(absMonth / 12);
+          const mo = (absMonth % 12) + 1;
+    
+          const matchYear = !selectedYear || yr === selectedYear;
+          const matchMonth = !selectedOrder || mo >= selectedOrder;
+          if (matchYear && matchMonth) {
+            contractForecast += monthlyAmount;
+          }
+        }
+      });
+    
+      return contractForecast;
+    }
+
+    // Tính openForecast từ 03_PIPELINE_DUAN bám mốc thang_dukienchot & hinhthuc_cungcap
+    function calcOpenForecast(pipeRows, contractedChkdSet, selectedOrder, selectedYear) {
+      let openBudget = 0;
+      let openCount = 0;
+      let openForecast = 0;
+      const openDeals = [];
+    
+      (pipeRows || []).forEach(p => {
+        const st = String(p.trang_thai || '').toUpperCase().trim();
+        if (st !== 'OPEN') return;
+    
+        const chkdCode = String(p.ma_chkd || '').trim().toUpperCase();
+        const budget = parseVnNumber(p.ngansach_duan);
+    
+        openCount += 1;
+        openBudget += budget;
+    
+        // Loại trừ ma_chkd đã xuất hiện trong 07_QUANLY_HOPDONG để không đếm trùng
+        if (chkdCode && contractedChkdSet.has(chkdCode)) return;
+    
+        const forecastVal = getDealForecastValue(p);
+        if (forecastVal <= 0) return;
+    
+        const startYear = parseYear(p.thang_dukienchot);
+        const startMonth = parseMonthOrder(p.thang_dukienchot); // 1..12
+        if (!startYear || !startMonth) return;
+    
+        const hinhThuc = normalizeVnText(p.hinhthuc_cungcap);
+        const isLease = hinhThuc.includes('thuê');
+        const isOneTime = hinhThuc.includes('đầu tư') || hinhThuc.includes('mua sắm') || !isLease;
+    
+        let dealAllocatedInPeriod = 0;
+    
+        if (isOneTime && !isLease) {
+          // Ghi nhận 1 lần đúng tại thang_dukienchot
+          const matchYear = !selectedYear || startYear === selectedYear;
+          const matchMonth = !selectedOrder || startMonth >= selectedOrder;
+          if (matchYear && matchMonth) {
+            dealAllocatedInPeriod = forecastVal;
+          }
+        } else {
+          // Hình thức "thuê": phân bổ đều theo cột O (tgian_cc) bắt đầu từ thang_dukienchot
+          const months = Math.max(1, parseInt(p.tgian_cc, 10) || 12);
+          const monthlyAmount = forecastVal / months;
+    
+          for (let i = 0; i < months; i++) {
+            const absMonth = (startYear * 12 + (startMonth - 1)) + i;
+            const yr = Math.floor(absMonth / 12);
+            const mo = (absMonth % 12) + 1;
+    
+            const matchYear = !selectedYear || yr === selectedYear;
+            const matchMonth = !selectedOrder || mo >= selectedOrder;
+            if (matchYear && matchMonth) {
+              dealAllocatedInPeriod += monthlyAmount;
+            }
+          }
+        }
+    
+        openForecast += dealAllocatedInPeriod;
+        if (dealAllocatedInPeriod > 0) {
+          openDeals.push({ ...p, _forecast: dealAllocatedInPeriod });
+        }
+      });
+    
+      openDeals.sort((a, b) => b._forecast - a._forecast);
+      return { openBudget, openCount, openForecast, openDeals };
     }
 
     function calcSixKpis(sxkdRows, pipeRows, selectedOrder, selectedYear) {
@@ -113,41 +238,50 @@
         }
       });
 
-      let totalPipeVal = 0, totalPipeCount = 0;
-      let openBudget = 0, openCount = 0, openForecast = 0;
-      let closedBudget = 0, closedCount = 0;
-      const openDeals = [];
+      const contractedChkdSet = new Set(
+        (contractRows || [])
+          .map(c => String(c.ma_chkd || '').trim().toUpperCase())
+          .filter(Boolean)
+      );
 
+      let totalPipeVal = 0, totalPipeCount = 0;
+      let closedBudget = 0, closedCount = 0;
+    
       (pipeRows || []).forEach(p => {
-        const budget = Number(p.ngansach_duan || 0);
+        const budget = parseVnNumber(p.ngansach_duan);
         const st = String(p.trang_thai || '').toUpperCase().trim();
         totalPipeVal += budget;
         totalPipeCount += 1;
-
-        if (st === 'OPEN') {
-          openCount += 1;
-          openBudget += budget;
-          openForecast += calcDealForecast(p);
-          openDeals.push(p);
-        } else if (st === 'CLOSED') {
+        if (st === 'CLOSED') {
           closedCount += 1;
           closedBudget += budget;
         }
       });
 
+      // 1. Tính openForecast (03_PIPELINE_DUAN)
+      const { openBudget, openCount, openForecast, openDeals } = calcOpenForecast(
+        pipeRows, contractedChkdSet, selectedOrder, selectedYear
+      );
+    
+      // 2. Tính contractForecast (07_QUANLY_HOPDONG)
+      const contractForecast = calcContractForecast(contractRows, selectedOrder, selectedYear);
+    
+      // 3. KPI 5: Tổng dự báo & % Dự kiến hoàn thành
+      const totalForecast = openForecast + contractForecast;
+      const totalProjected = th + totalForecast;
       const htPct = kh > 0 ? (th / kh) * 100 : (th > 0 ? 100 : 0);
-      const gap = Math.max(0, kh - th);
-      const totalProjected = th + openForecast;
       const projPct = kh > 0 ? (totalProjected / kh) * 100 : (totalProjected > 0 ? 100 : 0);
-      const netGap = Math.max(0, gap - openForecast);
-      const coverage = gap > 0 ? openBudget / gap : (openBudget > 0 ? 9.9 : 0);
 
-      openDeals.sort((a, b) => calcDealForecast(b) - calcDealForecast(a));
-
+      // 4. KPI 6: Phủ phễu & Net Gap
+      const gap = Math.max(0, kh - th);
+      const netGap = Math.max(0, gap - totalForecast);
+      const coverage = gap > 0 ? (openBudget + contractForecast) / gap : ((openBudget + contractForecast) > 0 ? 9.9 : 0);
+    
       return {
         kh, th, htPct, gap,
         totalPipeVal, totalPipeCount,
         openBudget, openCount, openForecast,
+        contractForecast, totalForecast,
         closedBudget, closedCount,
         totalProjected, projPct, netGap, coverage,
         openDeals
