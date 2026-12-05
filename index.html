@@ -1347,13 +1347,13 @@
                         <table className="w-full text-left border-collapse text-xs">
                           <thead>
                             <tr className="bg-slate-50 text-[#003B7A] border-b border-slate-200">
-                              <th className="py-2.5 px-3 max-w-[360px] sm:max-w-[420px]">Mã CHKD / Dự án</th>
-                              <th className="py-2.5 px-3 whitespace-nowrap">Hình thức cung cấp & Dự kiến chốt</th>
-                              <th className="py-2.5 px-3 whitespace-nowrap">Giai đoạn / Ngâm</th>
-                              <th className="py-2.5 px-3 text-right whitespace-nowrap">Ngân sách</th>
-                              <th className="py-2.5 px-3 text-right whitespace-nowrap">Win%</th>
-                              <th className="py-2.5 px-3 text-right whitespace-nowrap">Dự báo</th>
-                              <th className="py-2.5 px-3 text-right whitespace-nowrap">Dự báo năm {selectedYear || 2026}</th>
+                              <th className="py-2.5 px-3 w-68">Mã CHKD / Dự án</th>
+                              <th className="py-2.5 px-3 w-32">Hình thức cung cấp & Dự kiến chốt</th>
+                              <th className="py-2.5 px-3">Giai đoạn / Ngâm</th>
+                              <th className="py-2.5 px-3 text-right whitespace-nowrap w-28">Ngân sách</th>
+                              <th className="py-2.5 px-3 text-right whitespace-nowrap w-16">Win%</th>
+                              <th className="py-2.5 px-3 text-right whitespace-nowrap w-28">Dự báo</th>
+                              <th className="py-2.5 px-3 text-right whitespace-nowrap w-32">Dự báo năm {selectedYear || 2026}</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
@@ -1367,18 +1367,18 @@
                               const dueDateLabel = d.thang_dukienchot || d.thang || '—';
                               const hasPoc = normalizeVnText(d.co_poc) === 'có';
                               const stageDate = formatShortDate(
-                                d.ngay_trangthai || d.ngay_vao_trangthai
+                                d.ngay_trangthai || d.ngay_chuyen_trangthai || d.ngay_capnhat
                               );
                         
                               return (
                                 <tr key={d.ma_chkd || i} className="hover:bg-sky-50/40 align-top">
-                                  <td className="py-2.5 px-3 max-w-[360px] sm:max-w-[420px] break-words">
+                                  <td className="py-2.5 px-3 w-68 break-words">
                                     <div className="font-bold text-slate-800">{d.ma_chkd}</div>
                                     <div className="text-slate-600 text-[11px] leading-snug mt-0.5">{d.ten_duan}</div>
                                     <div className="text-[11px] text-slate-400 mt-0.5">{d.ten_khachhang}</div>
                                   </td>
-                                  <td className="py-2.5 px-3 whitespace-nowrap">
-                                    <div className="font-semibold text-slate-700">{hinhThucLabel}{monthPart}</div>
+                                  <td className="py-2.5 px-3 w-32 break-words">
+                                    <div className="font-semibold text-slate-700 leading-snug">{hinhThucLabel}{monthPart}</div>
                                     <div className="text-[11px] text-slate-500 mt-0.5">Dự kiến chốt: {dueDateLabel}</div>
                                     {hasPoc && (
                                       <span className="inline-block mt-1 px-1.5 py-0.5 bg-emerald-100 text-[#00B050] rounded font-bold text-[10px]">
@@ -1387,7 +1387,7 @@
                                     )}
                                   </td>
                                   <td className="py-2.5 px-3">
-                                    <div className="font-medium text-slate-700">{d.trangthai_pipeline || '—'}</div>
+                                    <div className="font-medium text-slate-700 leading-snug">{d.trangthai_pipeline || '—'}</div>
                                     {(stageDate || soakDays > 30) && (
                                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
                                         {stageDate && (
