@@ -527,7 +527,7 @@
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-bold text-[#003B7A] uppercase tracking-wide">{title} ({filtered.length})</h3>
+              <h3 className="text-sm font-bold text-[#003B7A] uppercase tracking-wide">{title} ({fmt(filtered.length, 0)})</h3>
               {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
             </div>
             <div className="relative w-full sm:w-64">
@@ -559,7 +559,7 @@
                   <tr><td colSpan="8" className="py-6 text-center text-slate-400">Không có dữ liệu phù hợp.</td></tr>
                 ) : filtered.map((r, idx) => (
                   <tr key={r.key} onClick={() => onInspect && onInspect(r)} className="hover:bg-sky-50/50 transition cursor-pointer">
-                    <td className="py-2.5 px-3 text-slate-400 font-semibold">{idx + 1}</td>
+                    <td className="py-2.5 px-3 text-slate-400 font-semibold">{fmt(idx + 1, 0)}</td>
                     <td className="py-2.5 px-3 font-extrabold text-[#003B7A]">{r.key}</td>
                     <td className="py-2.5 px-3 text-right">
                       <div className="font-bold text-slate-800">{fmt(r.th, 2)} / <span className="text-slate-500 font-normal">{fmt(r.kh, 2)}</span></div>
@@ -569,15 +569,15 @@
                     </td>
                     <td className="py-2.5 px-3 text-right">
                       <div className="font-bold text-slate-800">{fmt(r.totalPipeVal, 2)}</div>
-                      <div className="text-[10px] text-slate-500">{r.totalPipeCount} deal</div>
+                      <div className="text-[10px] text-slate-500">{fmt(r.totalPipeCount, 0)} deal</div>
                     </td>
                     <td className="py-2.5 px-3 text-right">
                       <div className="font-bold text-amber-600">{fmt(r.openBudget, 2)}</div>
-                      <div className="text-[10px] text-slate-500">{r.openCount} deal mở</div>
+                      <div className="text-[10px] text-slate-500">{fmt(r.openCount, 0)} deal mở</div>
                     </td>
                     <td className="py-2.5 px-3 text-right">
                       <div className="font-bold text-[#00B050]">{fmt(r.closedBudget, 2)}</div>
-                      <div className="text-[10px] text-slate-500">{r.closedCount} deal thắng</div>
+                      <div className="text-[10px] text-slate-500">{fmt(r.closedCount, 0)} deal thắng</div>
                     </td>
                     <td className="py-2.5 px-3 text-right">
                       <div className="font-bold text-[#0094D9]">{fmt(r.totalForecast, 2)}</div>
@@ -866,19 +866,6 @@
         });
       }, [contractData, fTinh, fNhom, fPlo]);
 
-      const contractedChkdAllSet = useMemo(() => {
-        return new Set(
-          filteredContracts
-            .map(c => String(c.ma_chkd || '').trim().toUpperCase())
-            .filter(Boolean)
-        );
-      }, [filteredContracts]);
-
-      const fc2027Summary = useMemo(
-        () => calcForecast2027Detail(filteredPipe, filteredContracts, contractedChkdAllSet),
-        [filteredPipe, filteredContracts, contractedChkdAllSet]
-      );
-
       const forecast2027Rows = useMemo(() => {
         const piMap = {};
         const ctMap = {};
@@ -906,6 +893,17 @@
           .filter(r => !f2027Search.trim() || String(r.key).toLowerCase().includes(f2027Search.toLowerCase()))
           .sort((a, b) => b.total2027 - a.total2027);
       }, [filteredPipe, filteredContracts, f2027GroupBy, f2027Search]);
+
+      const forecast2027TotalRow = useMemo(() => {
+        return forecast2027Rows.reduce((acc, r) => {
+          acc.chkdCarryover += parseVnNumber(r.chkdCarryover);
+          acc.chkdNew += parseVnNumber(r.chkdNew);
+          acc.contractCarryover += parseVnNumber(r.contractCarryover);
+          acc.totalCarryover += parseVnNumber(r.totalCarryover);
+          acc.total2027 += parseVnNumber(r.total2027);
+          return acc;
+        }, { chkdCarryover: 0, chkdNew: 0, contractCarryover: 0, totalCarryover: 0, total2027: 0 });
+      }, [forecast2027Rows]);
 
       const kpis = useMemo(
         () => calcSixKpis(baseSxkd, filteredPipe, filteredContracts, selectedOrder, selectedYear),
@@ -1163,162 +1161,107 @@
                   </select>
                 </div>
 
-                <button
-                  onClick={() => fetchData(token, user.email, true)}
-                  className="px-3.5 py-1.5 bg-[#0094D9] hover:bg-[#007bb5] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0"
-                >
-                  <i className={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`}></i> Đồng bộ
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    onClick={() => setActiveTab(activeTab === "forecast2027" ? "overview" : "forecast2027")}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 border transition shrink-0 ${
+                      activeTab === "forecast2027"
+                        ? "bg-[#003B7A] text-white border-[#003B7A]"
+                        : "bg-sky-50 hover:bg-sky-100 text-[#003B7A] border-sky-200"
+                    }`}
+                  >
+                    <i className={`fa-solid ${activeTab === "forecast2027" ? "fa-chart-pie" : "fa-calendar-plus"}`}></i>
+                    {activeTab === "forecast2027" ? "Tổng quan" : "Dự báo 2027"}
+                  </button>
+
+                  <button
+                    onClick={() => fetchData(token, user.email, true)}
+                    className="px-3.5 py-1.5 bg-[#0094D9] hover:bg-[#007bb5] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0"
+                  >
+                    <i className={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`}></i> Đồng bộ
+                  </button>
+                </div>
               </div>
             </header>
 
             <div className="flex-1 overflow-y-auto overflow-x-hidden flex flex-col">
               <main className="flex-1 p-6 space-y-5 max-w-[1600px] w-full mx-auto">
-                {/* THANH NÚT ĐIỀU HƯỚNG TAB TRONG TRANG */}
-                <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-xl border border-slate-200 px-4 py-2.5 shadow-sm">
-                  <div className="inline-flex rounded-lg bg-slate-100 p-1">
-                    <button
-                      onClick={() => setActiveTab("overview")}
-                      className={`px-3.5 py-1.5 rounded-md text-xs font-bold transition ${
-                        activeTab === "overview" ? "bg-[#003B7A] text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
-                      }`}
-                    >
-                      <i className="fa-solid fa-chart-pie mr-1.5"></i>Tổng quan SXKD
-                    </button>
-                    <button
-                      onClick={() => setActiveTab("forecast2027")}
-                      className={`px-3.5 py-1.5 rounded-md text-xs font-bold transition ${
-                        activeTab === "forecast2027" ? "bg-[#0094D9] text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
-                      }`}
-                    >
-                      <i className="fa-solid fa-calendar-plus mr-1.5"></i>Dự báo 2027
-                    </button>
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    Đơn vị tính: <b>tr</b> • Hiển thị 2 số thập phân
-                  </div>
-                </div>
-
                 {activeTab === "forecast2027" ? (
-                  <div className="space-y-5">
-                    {/* 4 KHỐI TỔNG QUAN DỰ BÁO 2027 */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                      <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#003B7A]">
-                        <div className="text-[11px] font-bold text-slate-500 uppercase">Tổng Dự báo 2027</div>
-                        <div className="mt-1.5 flex items-baseline gap-1">
-                          <span className="text-2xl font-extrabold text-[#003B7A]">{fmt(fc2027Summary.total2027, 2)}</span>
-                          <span className="text-xs text-slate-400">tr</span>
-                        </div>
-                        <div className="mt-1 text-[11px] text-slate-500">
-                          Chuyển tiếp: <b className="text-[#0094D9]">{fmt(fc2027Summary.totalCarryover, 2)}</b> · Mới: <b className="text-[#00B050]">{fmt(fc2027Summary.chkdNew, 2)}</b>
-                        </div>
-                      </div>
-
-                      <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#0094D9]">
-                        <div className="text-[11px] font-bold text-slate-500 uppercase">Dự báo từ CHKD (OPEN)</div>
-                        <div className="mt-1.5 flex items-baseline gap-1">
-                          <span className="text-2xl font-extrabold text-[#0094D9]">{fmt(fc2027Summary.totalChkd, 2)}</span>
-                          <span className="text-xs text-slate-400">tr</span>
-                        </div>
-                        <div className="mt-1 text-[11px] text-slate-600">
-                          Chuyển tiếp (chốt &lt;2027): <b>{fmt(fc2027Summary.chkdCarryover, 2)} tr</b>
-                        </div>
-                        <div className="text-[11px] text-[#00B050] font-semibold">
-                          Mới (chốt 2027): <b>{fmt(fc2027Summary.chkdNew, 2)} tr</b>
+                  <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-sm font-bold text-[#003B7A] uppercase tracking-wide">
+                          Dự báo 2027 — CHKD & Hợp đồng ({fmt(forecast2027Rows.length, 0)})
+                        </h3>
+                        <div className="inline-flex rounded-lg bg-slate-100 p-0.5">
+                          <button
+                            onClick={() => setF2027GroupBy("ma_tinh")}
+                            className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${
+                              f2027GroupBy === "ma_tinh" ? "bg-[#003B7A] text-white" : "text-slate-600 hover:text-slate-900"
+                            }`}
+                          >
+                            Theo Địa bàn
+                          </button>
+                          <button
+                            onClick={() => setF2027GroupBy("plo_code")}
+                            className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${
+                              f2027GroupBy === "plo_code" ? "bg-[#003B7A] text-white" : "text-slate-600 hover:text-slate-900"
+                            }`}
+                          >
+                            Theo PLO
+                          </button>
                         </div>
                       </div>
 
-                      <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-amber-500">
-                        <div className="text-[11px] font-bold text-slate-500 uppercase">Dự báo từ Hợp đồng</div>
-                        <div className="mt-1.5 flex items-baseline gap-1">
-                          <span className="text-2xl font-extrabold text-amber-700">{fmt(fc2027Summary.contractCarryover, 2)}</span>
-                          <span className="text-xs text-slate-400">tr</span>
-                        </div>
-                        <div className="mt-1 text-[11px] text-slate-600">
-                          Chuyển tiếp: <b>{fmt(fc2027Summary.contractCarryover, 2)} tr</b>
-                        </div>
-                        <div className="text-[11px] text-slate-400">
-                          Mới: <b>0,00 tr</b>
-                        </div>
-                      </div>
-
-                      <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#00B050]">
-                        <div className="text-[11px] font-bold text-slate-500 uppercase">Tỷ trọng Chuyển tiếp / Mới</div>
-                        <div className="mt-1.5 text-xs text-slate-700 space-y-1">
-                          <div>Chuyển tiếp: <b className="text-[#0094D9]">{fmt(fc2027Summary.totalCarryover, 2)} tr</b></div>
-                          <div className="text-[11px] text-slate-500">• HĐ: {fmt(fc2027Summary.contractCarryover, 2)} · CHKD: {fmt(fc2027Summary.chkdCarryover, 2)}</div>
-                          <div>Mới (CHKD chốt 2027): <b className="text-[#00B050]">{fmt(fc2027Summary.chkdNew, 2)} tr</b></div>
-                        </div>
+                      <div className="relative w-full sm:w-64">
+                        <i className="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                        <input
+                          type="text"
+                          value={f2027Search}
+                          onChange={e => setF2027Search(e.target.value)}
+                          placeholder={f2027GroupBy === "ma_tinh" ? "Tìm địa bàn..." : "Tìm mã PLO..."}
+                          className="w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-[#0094D9]"
+                        />
                       </div>
                     </div>
 
-                    {/* BẢNG CHI TIẾT DỰ BÁO 2027 THEO ĐỊA BÀN / PLO */}
-                    <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                      <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="flex items-center gap-2">
-                          <h3 className="text-sm font-bold text-[#003B7A] uppercase tracking-wide">
-                            Chi tiết Dự báo 2027 ({forecast2027Rows.length})
-                          </h3>
-                          <div className="inline-flex rounded-lg bg-slate-100 p-0.5">
-                            <button
-                              onClick={() => setF2027GroupBy("ma_tinh")}
-                              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${
-                                f2027GroupBy === "ma_tinh" ? "bg-[#003B7A] text-white" : "text-slate-600 hover:text-slate-900"
-                              }`}
-                            >
-                              Theo Địa bàn
-                            </button>
-                            <button
-                              onClick={() => setF2027GroupBy("plo_code")}
-                              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${
-                                f2027GroupBy === "plo_code" ? "bg-[#003B7A] text-white" : "text-slate-600 hover:text-slate-900"
-                              }`}
-                            >
-                              Theo PLO
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="relative w-full sm:w-64">
-                          <i className="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
-                          <input
-                            type="text"
-                            value={f2027Search}
-                            onChange={e => setF2027Search(e.target.value)}
-                            placeholder={f2027GroupBy === "ma_tinh" ? "Tìm địa bàn..." : "Tìm mã PLO..."}
-                            className="w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-[#0094D9]"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="overflow-x-auto max-h-[480px] overflow-y-auto">
-                        <table className="w-full text-left border-collapse text-xs">
-                          <thead className="sticky top-0 z-10">
-                            <tr className="bg-slate-50 text-[#003B7A] uppercase text-[11px] border-b border-slate-200">
-                              <th className="py-2.5 px-3 font-bold">{f2027GroupBy === "ma_tinh" ? "Địa bàn" : "Mã PLO"}</th>
-                              <th className="py-2.5 px-3 font-bold text-right">CHKD • Chuyển tiếp (tr)</th>
-                              <th className="py-2.5 px-3 font-bold text-right">CHKD • Mới chốt 2027 (tr)</th>
-                              <th className="py-2.5 px-3 font-bold text-right">Hợp đồng • Chuyển tiếp (tr)</th>
-                              <th className="py-2.5 px-3 font-bold text-right">Tổng Chuyển tiếp (tr)</th>
-                              <th className="py-2.5 px-3 font-bold text-right">Tổng Dự báo 2027 (tr)</th>
+                    <div className="overflow-x-auto max-h-[650px] overflow-y-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead className="sticky top-0 z-10">
+                          <tr className="bg-slate-50 text-[#003B7A] uppercase text-[11px] border-b border-slate-200">
+                            <th className="py-2.5 px-3 font-bold">{f2027GroupBy === "ma_tinh" ? "Địa bàn" : "Mã PLO"}</th>
+                            <th className="py-2.5 px-3 font-bold text-right">CHKD • Chuyển tiếp (tr)</th>
+                            <th className="py-2.5 px-3 font-bold text-right">CHKD • Mới chốt 2027 (tr)</th>
+                            <th className="py-2.5 px-3 font-bold text-right">Hợp đồng • Chuyển tiếp (tr)</th>
+                            <th className="py-2.5 px-3 font-bold text-right">Tổng Chuyển tiếp (tr)</th>
+                            <th className="py-2.5 px-3 font-bold text-right">Tổng Dự báo 2027 (tr)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {forecast2027Rows.length === 0 ? (
+                            <tr><td colSpan="6" className="py-6 text-center text-slate-400">Không có dữ liệu dự báo 2027 phù hợp.</td></tr>
+                          ) : forecast2027Rows.map(row => (
+                            <tr key={row.key} className="hover:bg-sky-50/40">
+                              <td className="py-2.5 px-3 font-extrabold text-[#003B7A]">{row.key}</td>
+                              <td className="py-2.5 px-3 text-right">{fmt(row.chkdCarryover, 2)}</td>
+                              <td className="py-2.5 px-3 text-right font-bold text-[#00B050]">{fmt(row.chkdNew, 2)}</td>
+                              <td className="py-2.5 px-3 text-right font-semibold text-amber-700">{fmt(row.contractCarryover, 2)}</td>
+                              <td className="py-2.5 px-3 text-right font-semibold text-[#0094D9]">{fmt(row.totalCarryover, 2)}</td>
+                              <td className="py-2.5 px-3 text-right font-extrabold text-[#003B7A]">{fmt(row.total2027, 2)}</td>
                             </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {forecast2027Rows.length === 0 ? (
-                              <tr><td colSpan="6" className="py-6 text-center text-slate-400">Không có dữ liệu dự báo 2027 phù hợp.</td></tr>
-                            ) : forecast2027Rows.map(row => (
-                              <tr key={row.key} className="hover:bg-sky-50/40">
-                                <td className="py-2.5 px-3 font-extrabold text-[#003B7A]">{row.key}</td>
-                                <td className="py-2.5 px-3 text-right">{fmt(row.chkdCarryover, 2)}</td>
-                                <td className="py-2.5 px-3 text-right font-bold text-[#00B050]">{fmt(row.chkdNew, 2)}</td>
-                                <td className="py-2.5 px-3 text-right font-semibold text-amber-700">{fmt(row.contractCarryover, 2)}</td>
-                                <td className="py-2.5 px-3 text-right font-semibold text-[#0094D9]">{fmt(row.totalCarryover, 2)}</td>
-                                <td className="py-2.5 px-3 text-right font-extrabold text-[#003B7A]">{fmt(row.total2027, 2)}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
+                          ))}
+                        </tbody>
+                        <tfoot className="sticky bottom-0 bg-slate-100 border-t-2 border-slate-300 font-extrabold text-xs text-[#003B7A]">
+                          <tr>
+                            <td className="py-2.5 px-3 uppercase">Tổng cộng</td>
+                            <td className="py-2.5 px-3 text-right text-slate-800">{fmt(forecast2027TotalRow.chkdCarryover, 2)}</td>
+                            <td className="py-2.5 px-3 text-right text-[#00B050]">{fmt(forecast2027TotalRow.chkdNew, 2)}</td>
+                            <td className="py-2.5 px-3 text-right text-amber-700">{fmt(forecast2027TotalRow.contractCarryover, 2)}</td>
+                            <td className="py-2.5 px-3 text-right text-[#0094D9]">{fmt(forecast2027TotalRow.totalCarryover, 2)}</td>
+                            <td className="py-2.5 px-3 text-right text-[#003B7A]">{fmt(forecast2027TotalRow.total2027, 2)}</td>
+                          </tr>
+                        </tfoot>
+                      </table>
                     </div>
                   </div>
                 ) : (
@@ -1495,7 +1438,7 @@
 
                           <div className="flex flex-wrap gap-1">
                             {[
-                              { id: 'ALL', label: `Tất cả (${summaryRows.length})` },
+                              { id: 'ALL', label: `Tất cả (${fmt(summaryRows.length, 0)})` },
                               { id: 'THIEU_PHEU', label: '🔴 Thiếu phễu' },
                               { id: 'NGHEN_CHOT', label: '🟡 Nghẽn chốt Deal' },
                               { id: 'SAFE', label: '🟢 Về đích an toàn' }
