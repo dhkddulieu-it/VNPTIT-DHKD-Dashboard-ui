@@ -71,9 +71,9 @@
     ];
 
     const DEMO_PIPELINE = [
-      { ma_tinh: "QNH", ma_chkd: "CHKD-QNH-007", nhomspdv_code: "GOV+DLTM", plo_code: "PLO_CSDLDANGANH", ten_spdv: "VNPT DMIT", ten_duan: "Tạo lập, xây dựng, cập nhật CSDL ngành Công thương", ten_khachhang: "Sở Công thương", thang_dukienchot: "11/2026", hinhthuc_cungcap: "Dự án đầu tư", tgian_cc: 1, trang_thai: "OPEN", trangthai_pipeline: "3. Triển khai thử nghiệm/POC", songay_trangthai: 88, tile_thang: 40, ngansach_duan: 10000, doanhthu_dubao: 4000 },
-      { ma_tinh: "QNH", ma_chkd: "CHKD-QNH-002", nhomspdv_code: "GOV+DLTM", plo_code: "PLO_CSDLDANGANH", ten_spdv: "VNPT DMIT", ten_duan: "Tạo lập, xây dựng, cập nhật CSDL ngành Nội vụ", ten_khachhang: "Sở Nội vụ", thang_dukienchot: "07/2026", hinhthuc_cungcap: "Thuê dịch vụ", tgian_cc: 12, trang_thai: "CLOSED", trangthai_pipeline: "10. Hỗ trợ sau bán hàng", songay_trangthai: 0, tile_thang: 100, ngansach_duan: 9581.87, doanhthu_dubao: 9582 },
-      { ma_tinh: "THA", ma_chkd: "CHKD-THA-003", nhomspdv_code: "GOV+DLTM", plo_code: "PLO_HANHCHINHSO", ten_spdv: "VNPT ICS", ten_duan: "Xây dựng và triển khai hệ thống đài truyền thanh thông minh", ten_khachhang: "Sở KH&CN THA", thang_dukienchot: "12/2026", hinhthuc_cungcap: "Mua sắm thiết bị", tgian_cc: 1, trang_thai: "OPEN", trangthai_pipeline: "4. Hình thành cơ hội khả thi (dự toán)", songay_trangthai: 15, tile_thang: 60, ngansach_duan: 118000, doanhthu_dubao: 70800 }
+      { ma_tinh: "QNH", ma_chkd: "CHKD-QNH-007", nhomspdv_code: "GOV+DLTM", plo_code: "PLO_CSDLDANGANH", ten_spdv: "VNPT DMIT", ten_duan: "Tạo lập, xây dựng, cập nhật CSDL ngành Công thương", ten_khachhang: "Sở Công thương", thang_dukienchot: "11/2026", hinhthuc_cungcap: "Dự án đầu tư", tgian_cc: 1, trang_thai: "OPEN", trangthai_pipeline: "3. Triển khai thử nghiệm/POC", songay_trangthai: 88, tile_thang: 40, ngansach_duan: 10000, doanhthu_dubao: 4000, co_poc: "Có", ngay_trangthai: "15/08/2026" },
+      { ma_tinh: "QNH", ma_chkd: "CHKD-QNH-002", nhomspdv_code: "GOV+DLTM", plo_code: "PLO_CSDLDANGANH", ten_spdv: "VNPT DMIT", ten_duan: "Tạo lập, xây dựng, cập nhật CSDL ngành Nội vụ", ten_khachhang: "Sở Nội vụ", thang_dukienchot: "07/2026", hinhthuc_cungcap: "Thuê dịch vụ", tgian_cc: 12, trang_thai: "CLOSED", trangthai_pipeline: "10. Hỗ trợ sau bán hàng", songay_trangthai: 0, tile_thang: 100, ngansach_duan: 9581.87, doanhthu_dubao: 9582, co_poc: "Không" },
+      { ma_tinh: "THA", ma_chkd: "CHKD-THA-003", nhomspdv_code: "GOV+DLTM", plo_code: "PLO_HANHCHINHSO", ten_spdv: "VNPT ICS", ten_duan: "Xây dựng và triển khai hệ thống đài truyền thanh thông minh", ten_khachhang: "Sở KH&CN THA", thang_dukienchot: "12/2027", hinhthuc_cungcap: "Mua sắm thiết bị", tgian_cc: 1, trang_thai: "OPEN", trangthai_pipeline: "4. Hình thành cơ hội khả thi (dự toán)", songay_trangthai: 15, tile_thang: 60, ngansach_duan: 118000, doanhthu_dubao: 70800, co_poc: "Không", ngay_trangthai: "01/11/2026" }
     ];
 
     const DEMO_CONTRACTS = [
@@ -83,7 +83,6 @@
     // ================== HELPER ĐỊNH DẠNG & PARSE AN TOÀN ==================
     const fmt = (n, dec = 0) => Number(n || 0).toLocaleString('vi-VN', { minimumFractionDigits: dec, maximumFractionDigits: dec });
 
-    // Chuẩn hóa số tiền VN (xử lý an toàn dấu . nghìn và dấu , thập phân)
     function parseVnNumber(raw) {
       if (raw === null || raw === undefined || raw === '') return 0;
       if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
@@ -113,7 +112,6 @@
       return Number.isFinite(num) ? num : 0;
     }
 
-    // Chuẩn hóa tỷ lệ (0.65, 65 hoặc "65%") -> hệ số 0..1
     function parseRate(raw) {
       if (raw === null || raw === undefined || raw === '') return 0;
       const num = typeof raw === 'number'
@@ -130,28 +128,26 @@
         .trim();
     }
 
-    // Định dạng ngày ngắn gọn DD/MM/YYYY cho ngày vào giai đoạn
     function formatShortDate(val) {
       if (!val) return '';
       if (val instanceof Date && !Number.isNaN(val.getTime())) {
         const dd = String(val.getDate()).padStart(2, '0');
         const mm = String(val.getMonth() + 1).padStart(2, '0');
         const yyyy = val.getFullYear();
-        return `dd/{mm}/${yyyy}`;
+        return `${dd}/${mm}/${yyyy}`;
       }
       const s = String(val).trim();
       const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
       if (dmy) {
-        return `String(dmy[1]).padStart(2,'0')/{String(dmy[2]).padStart(2, '0')}/${dmy[3]}`;
+        return `${String(dmy[1]).padStart(2, '0')}/${String(dmy[2]).padStart(2, '0')}/${dmy[3]}`;
       }
       const iso = s.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})/);
       if (iso) {
-        return `String(iso[3]).padStart(2,'0')/{String(iso[2]).padStart(2, '0')}/${iso[1]}`;
+        return `${String(iso[3]).padStart(2, '0')}/${String(iso[2]).padStart(2, '0')}/${iso[1]}`;
       }
       return s;
     }
 
-    // Trả về mã thứ tự YYYYMM để sắp xếp/lọc kỳ (VD: "10/2026" -> 202610)
     function parseMonthOrder(val) {
       if (!val) return 0;
       const s = String(val).trim();
@@ -165,13 +161,11 @@
       return 0;
     }
 
-    // Trả về năm (YYYY) từ chuỗi MM/YYYY hoặc ngày tháng
     function parseYear(val) {
       const ord = parseMonthOrder(val);
       return ord > 0 ? Math.floor(ord / 100) : 0;
     }
 
-    // Trả về tháng (1..12) từ chuỗi MM/YYYY hoặc ngày tháng
     function parseMonth1To12(val) {
       const ord = parseMonthOrder(val);
       if (ord <= 0) return 0;
@@ -179,7 +173,7 @@
       return m >= 1 && m <= 12 ? m : 0;
     }
 
-    // ================== TÍNH DỰ BÁO & 6 KPI ==================
+    // ================== TÍNH DỰ BÁO & 6 KPI + DỰ BÁO 2027 ==================
     function getDealForecastValue(p) {
       const directForecast = parseVnNumber(p.doanhthu_dubao);
       if (directForecast > 0) return directForecast;
@@ -189,43 +183,45 @@
       return budget > 0 && rate > 0 ? budget * rate : 0;
     }
 
-    // Tính dự báo từ 07_QUANLY_HOPDONG theo Phương án B (hồi tố toàn bộ các tháng hiệu lực trong targetYear)
+    // Dự báo Hợp đồng (hồi tố toàn bộ tháng hiệu lực trong targetYear)
     function calcContractForecast(contractRows, selectedOrder, selectedYear) {
       let contractForecast = 0;
       const targetYear = selectedYear || new Date().getFullYear();
       const fallbackYear = targetYear;
-    
+
       (contractRows || []).forEach(c => {
         const remainingVal = parseVnNumber(c.dt_con_phaithu);
         if (remainingVal <= 0) return;
-    
+
         const periodRaw = c.thang_dubao_dthu || c.ngaydukien_bangiao;
         let startYear = parseYear(periodRaw);
         let startMonth = parseMonth1To12(periodRaw);
-    
+
         if (!startYear || !startMonth) {
           startYear = fallbackYear;
           startMonth = 12;
         }
-    
+
         const loaiText = normalizeVnText(c.loai_hd);
         const isLease = loaiText.includes('thuê');
         const isOneTime = loaiText.includes('đầu tư') || loaiText.includes('mua sắm') || !isLease;
-    
+
         if (isOneTime && !isLease) {
-          // Đầu tư / Mua sắm: tính 100% dt_con_phaithu nếu thuộc năm targetYear (kể cả tháng trước bị trễ nghiệm thu)
           if (startYear === targetYear) {
             contractForecast += remainingVal;
           }
           return;
         }
-    
-        // Thuê dịch vụ: tính tất cả các tháng hiệu lực thuộc năm targetYear (T1..T12)
+
         const months = Math.max(1, parseInt(c.thoi_gian_cc, 10) || 12);
         const monthlyAmount = remainingVal / months;
         const contractStartAbs = startYear * 12 + (startMonth - 1);
-        const contractEndAbs = contractStartAbs + months - 1;
-    
+        const expYear = parseYear(c.ngay_hethan);
+        const expMonth = parseMonth1To12(c.ngay_hethan);
+        const contractEndAbs = (expYear && expMonth)
+          ? Math.min(contractStartAbs + months - 1, expYear * 12 + (expMonth - 1))
+          : (contractStartAbs + months - 1);
+
         let activeMonthsInYear = 0;
         for (let m = 1; m <= 12; m++) {
           const absM = targetYear * 12 + (m - 1);
@@ -233,67 +229,64 @@
             activeMonthsInYear += 1;
           }
         }
-    
+
         contractForecast += monthlyAmount * activeMonthsInYear;
       });
-    
+
       return contractForecast;
     }
-    
-    // Dự báo từ 03_PIPELINE_DUAN (OPEN) — chỉ tính tiến tới [tháng lọc .. 12] của năm chọn, không hồi tố
+
+    // Dự báo Deal OPEN (chỉ tính tiến tới [tháng lọc .. 12] của năm chọn, không hồi tố)
     function calcOpenForecast(pipeRows, contractedChkdSet, selectedOrder, selectedYear) {
       let openBudget = 0;
       let openCount = 0;
       let openForecast = 0;
       const openDeals = [];
-    
+
       const targetYear = selectedYear || new Date().getFullYear();
-      const startFilterMonth = selectedOrder ? (selectedOrder % 100) : 1; // Chỉ tính từ tháng lọc trở đi
+      const startFilterMonth = selectedOrder ? (selectedOrder % 100) : 1;
       const fallbackYear = targetYear;
-    
+
       (pipeRows || []).forEach(p => {
         const st = String(p.trang_thai || '').toUpperCase().trim();
         if (st !== 'OPEN') return;
-    
+
         const chkdCode = String(p.ma_chkd || '').trim().toUpperCase();
         const budget = parseVnNumber(p.ngansach_duan);
-    
+
         openCount += 1;
         openBudget += budget;
-    
-        // Loại trừ deal đã xuất hiện trong 07_QUANLY_HOPDONG để chống đếm trùng
+
         if (chkdCode && contractedChkdSet.has(chkdCode)) return;
-    
+
         const forecastVal = getDealForecastValue(p);
         if (forecastVal <= 0) return;
-    
+
         const periodRaw = p.thang_dukienchot || p.ngay_dukienchot || p.thang;
         let startYear = parseYear(periodRaw);
         let startMonth = parseMonth1To12(periodRaw);
-    
+
         if (!startYear || !startMonth) {
           startYear = fallbackYear;
           startMonth = 12;
         }
-    
+
         const hinhThuc = normalizeVnText(p.hinhthuc_cungcap);
         const isLease = hinhThuc.includes('thuê');
         const isOneTime = hinhThuc.includes('đầu tư') || hinhThuc.includes('mua sắm') || !isLease;
-    
+
         let dealAllocatedInPeriod = 0;
-    
+
         if (isOneTime && !isLease) {
-          // Đầu tư / Mua sắm: chỉ tính nếu điểm rơi nằm trong [startFilterMonth .. 12] của targetYear
           if (startYear === targetYear && startMonth >= startFilterMonth && startMonth <= 12) {
             dealAllocatedInPeriod = forecastVal;
           }
         } else {
-          // Thuê dịch vụ: chia đều theo tgian_cc từ thang_dukienchot, chỉ cộng các tháng thuộc [startFilterMonth .. 12] của targetYear
           const months = Math.max(1, parseInt(p.tgian_cc, 10) || 12);
           const monthlyAmount = forecastVal / months;
           const dealStartAbs = startYear * 12 + (startMonth - 1);
           const dealEndAbs = dealStartAbs + months - 1;
-    
+
           let activeForwardMonths = 0;
           for (let m = startFilterMonth; m <= 12; m++) {
             const absM = targetYear * 12 + (m - 1);
@@ -303,20 +296,119 @@
           }
           dealAllocatedInPeriod = monthlyAmount * activeForwardMonths;
         }
-    
+
         openForecast += dealAllocatedInPeriod;
         openDeals.push({
           ...p,
-          _winForecast: forecastVal,        // Dự báo theo Winrate (toàn gói)
-          _forecast: dealAllocatedInPeriod   // Dự báo phân bổ vào năm hiện tại (theo logic đã chốt)
+          _winForecast: forecastVal,
+          _forecast: dealAllocatedInPeriod
         });
       });
-    
+
       openDeals.sort((a, b) => b._forecast - a._forecast);
       return { openBudget, openCount, openForecast, openDeals };
     }
 
-    // Tính 6Kpis
+    // Dự báo năm 2027: tách rõ nguồn CHKD (Chuyển tiếp / Mới) và Hợp đồng (Chuyển tiếp)
+    function calcForecast2027Detail(pipeRows, contractRows, contractedChkdSet) {
+      const targetYear = 2027;
+      let contractCarryover = 0;
+      let chkdCarryover = 0;
+      let chkdNew = 0;
+
+      (contractRows || []).forEach(c => {
+        const remainingVal = parseVnNumber(c.dt_con_phaithu);
+        if (remainingVal <= 0) return;
+
+        const periodRaw = c.thang_dubao_dthu || c.ngaydukien_bangiao;
+        const startYear = parseYear(periodRaw);
+        const startMonth = parseMonth1To12(periodRaw);
+        if (!startYear || !startMonth) return;
+
+        const loaiText = normalizeVnText(c.loai_hd);
+        const isLease = loaiText.includes('thuê');
+        const isOneTime = loaiText.includes('đầu tư') || loaiText.includes('mua sắm') || !isLease;
+
+        if (isOneTime && !isLease) {
+          if (startYear === targetYear) contractCarryover += remainingVal;
+          return;
+        }
+
+        const months = Math.max(1, parseInt(c.thoi_gian_cc, 10) || 12);
+        const monthlyAmount = remainingVal / months;
+        const startAbs = startYear * 12 + (startMonth - 1);
+        const expYear = parseYear(c.ngay_hethan);
+        const expMonth = parseMonth1To12(c.ngay_hethan);
+        const endAbs = (expYear && expMonth)
+          ? Math.min(startAbs + months - 1, expYear * 12 + (expMonth - 1))
+          : (startAbs + months - 1);
+
+        let activeIn2027 = 0;
+        for (let m = 1; m <= 12; m++) {
+          const absM = targetYear * 12 + (m - 1);
+          if (absM >= startAbs && absM <= endAbs) activeIn2027 += 1;
+        }
+        contractCarryover += monthlyAmount * activeIn2027;
+      });
+
+      (pipeRows || []).forEach(p => {
+        if (String(p.trang_thai || '').toUpperCase().trim() !== 'OPEN') return;
+        const chkdCode = String(p.ma_chkd || '').trim().toUpperCase();
+        if (chkdCode && contractedChkdSet.has(chkdCode)) return;
+
+        const forecastVal = getDealForecastValue(p);
+        if (forecastVal <= 0) return;
+
+        const periodRaw = p.thang_dukienchot || p.ngay_dukienchot || p.thang;
+        const startYear = parseYear(periodRaw);
+        const startMonth = parseMonth1To12(periodRaw);
+        if (!startYear || !startMonth) return;
+
+        const hinhThuc = normalizeVnText(p.hinhthuc_cungcap);
+        const isLease = hinhThuc.includes('thuê');
+        const isOneTime = hinhThuc.includes('đầu tư') || hinhThuc.includes('mua sắm') || !isLease;
+
+        let allocated2027 = 0;
+        if (isOneTime && !isLease) {
+          allocated2027 = startYear === targetYear ? forecastVal : 0;
+        } else {
+          const months = Math.max(1, parseInt(p.tgian_cc, 10) || 12);
+          const monthlyAmount = forecastVal / months;
+          const startAbs = startYear * 12 + (startMonth - 1);
+          const endAbs = startAbs + months - 1;
+
+          let activeIn2027 = 0;
+          for (let m = 1; m <= 12; m++) {
+            const absM = targetYear * 12 + (m - 1);
+            if (absM >= startAbs && absM <= endAbs) activeIn2027 += 1;
+          }
+          allocated2027 = monthlyAmount * activeIn2027;
+        }
+
+        if (allocated2027 <= 0) return;
+
+        if (startYear === targetYear) {
+          chkdNew += allocated2027;
+        } else if (startYear < targetYear) {
+          chkdCarryover += allocated2027;
+        }
+      });
+
+      const totalCarryover = contractCarryover + chkdCarryover;
+      const totalChkd = chkdCarryover + chkdNew;
+      const total2027 = totalCarryover + chkdNew;
+
+      return {
+        total2027,
+        totalCarryover,
+        contractCarryover,
+        chkdCarryover,
+        chkdNew,
+        totalChkd
+      };
+    }
+
+    // Tính 6 KPI
     function calcSixKpis(sxkdRows, pipeRows, contractRows, selectedOrder, selectedYear) {
       let kh = 0;
       let th = 0;
@@ -435,7 +527,7 @@
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-bold text-[#003B7A] uppercase tracking-wide">{title} ({filtered.length})</h3>
+              <h3 className="text-sm font-bold text-[#003B7A] uppercase tracking-wide">{title} ({fmt(filtered.length, 0)})</h3>
               {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
             </div>
             <div className="relative w-full sm:w-64">
@@ -467,28 +559,28 @@
                   <tr><td colSpan="8" className="py-6 text-center text-slate-400">Không có dữ liệu phù hợp.</td></tr>
                 ) : filtered.map((r, idx) => (
                   <tr key={r.key} onClick={() => onInspect && onInspect(r)} className="hover:bg-sky-50/50 transition cursor-pointer">
-                    <td className="py-2.5 px-3 text-slate-400 font-semibold">{idx + 1}</td>
+                    <td className="py-2.5 px-3 text-slate-400 font-semibold">{fmt(idx + 1, 0)}</td>
                     <td className="py-2.5 px-3 font-extrabold text-[#003B7A]">{r.key}</td>
                     <td className="py-2.5 px-3 text-right">
-                      <div className="font-bold text-slate-800">{fmt(r.th)} / <span className="text-slate-500 font-normal">{fmt(r.kh)}</span></div>
+                      <div className="font-bold text-slate-800">{fmt(r.th, 2)} / <span className="text-slate-500 font-normal">{fmt(r.kh, 2)}</span></div>
                       <span className={`text-[10px] font-bold ${r.htPct >= 80 ? 'text-[#00B050]' : r.htPct >= 50 ? 'text-amber-600' : 'text-[#D83A3A]'}`}>
                         {fmt(r.htPct, 1)}% KH năm
                       </span>
                     </td>
                     <td className="py-2.5 px-3 text-right">
-                      <div className="font-bold text-slate-800">{fmt(r.totalPipeVal)}</div>
-                      <div className="text-[10px] text-slate-500">{r.totalPipeCount} deal</div>
+                      <div className="font-bold text-slate-800">{fmt(r.totalPipeVal, 2)}</div>
+                      <div className="text-[10px] text-slate-500">{fmt(r.totalPipeCount, 0)} deal</div>
                     </td>
                     <td className="py-2.5 px-3 text-right">
-                      <div className="font-bold text-amber-600">{fmt(r.openBudget)}</div>
-                      <div className="text-[10px] text-slate-500">{r.openCount} deal mở</div>
+                      <div className="font-bold text-amber-600">{fmt(r.openBudget, 2)}</div>
+                      <div className="text-[10px] text-slate-500">{fmt(r.openCount, 0)} deal mở</div>
                     </td>
                     <td className="py-2.5 px-3 text-right">
-                      <div className="font-bold text-[#00B050]">{fmt(r.closedBudget)}</div>
-                      <div className="text-[10px] text-slate-500">{r.closedCount} deal thắng</div>
+                      <div className="font-bold text-[#00B050]">{fmt(r.closedBudget, 2)}</div>
+                      <div className="text-[10px] text-slate-500">{fmt(r.closedCount, 0)} deal thắng</div>
                     </td>
                     <td className="py-2.5 px-3 text-right">
-                      <div className="font-bold text-[#0094D9]">{fmt(r.totalForecast)}</div>
+                      <div className="font-bold text-[#0094D9]">{fmt(r.totalForecast, 2)}</div>
                       <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${
                         r.projPct >= 100 ? 'bg-emerald-100 text-[#00B050]' : r.projPct >= 85 ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-[#D83A3A]'
                       }`}>
@@ -500,7 +592,7 @@
                         {fmt(r.coverage, 1)}x
                       </div>
                       <div className={`text-[10px] font-semibold ${r.netGap > 0 ? 'text-[#D83A3A]' : 'text-[#00B050]'}`}>
-                        {r.netGap > 0 ? `Thiếu ${fmt(r.netGap)}` : 'Đủ bù'}
+                        {r.netGap > 0 ? `Thiếu ${fmt(r.netGap, 2)}` : 'Đủ bù'}
                       </div>
                     </td>
                   </tr>
@@ -602,6 +694,9 @@
       const [fLuong, setFLuong] = useState("ALL");
       const [fPlo, setFPlo] = useState("ALL");
 
+      const [activeTab, setActiveTab] = useState("overview"); // "overview" | "forecast2027"
+      const [f2027GroupBy, setF2027GroupBy] = useState("ma_tinh"); // "ma_tinh" | "plo_code"
+      const [f2027Search, setF2027Search] = useState("");
       const [groupBy, setGroupBy] = useState("ma_tinh");
       const [quickTab, setQuickTab] = useState("ALL");
       const [search, setSearch] = useState("");
@@ -624,7 +719,7 @@
             return;
           }
 
-          const url = `GASAPIURL?action=login&email={encodeURIComponent(email)}&pin=${encodeURIComponent(pin)}`;
+          const url = `${GAS_API_URL}?action=login&email=${encodeURIComponent(email)}&pin=${encodeURIComponent(pin)}`;
           const res = await fetch(url);
           const json = await res.json();
 
@@ -654,7 +749,7 @@
         try {
           if (!GAS_API_URL) return;
 
-          const url = `GASAPIURL?action=getSxkdData&token={encodeURIComponent(activeToken)}${forceRefresh ? '&refresh=1' : ''}`;
+          const url = `${GAS_API_URL}?action=getSxkdData&token=${encodeURIComponent(activeToken)}${forceRefresh ? '&refresh=1' : ''}`;
           const res = await fetch(url);
           const json = await res.json();
 
@@ -672,7 +767,6 @@
           setUser(json.user);
           const nextSxkd = Array.isArray(json.sxkd) ? json.sxkd : [];
           const nextPipe = Array.isArray(json.pipeline) ? json.pipeline : [];
-          // Hỗ trợ cả tên key contracts hoặc hopdong từ GAS API
           const nextContracts = Array.isArray(json.contracts) ? json.contracts : (Array.isArray(json.hopdong) ? json.hopdong : []);
           const nextUpdated = json.updatedAt || '';
 
@@ -697,7 +791,7 @@
 
       const handleLogout = () => {
         if (GAS_API_URL && token) {
-          fetch(`GASAPIURL?action=logout&token={encodeURIComponent(token)}`).catch(() => {});
+          fetch(`${GAS_API_URL}?action=logout&token=${encodeURIComponent(token)}`).catch(() => {});
         }
         localStorage.removeItem(STORAGE_KEY_TOKEN);
         localStorage.removeItem(STORAGE_KEY_USER);
@@ -771,6 +865,45 @@
           return true;
         });
       }, [contractData, fTinh, fNhom, fPlo]);
+
+      const forecast2027Rows = useMemo(() => {
+        const piMap = {};
+        const ctMap = {};
+        const keys = new Set();
+
+        filteredPipe.forEach(p => {
+          const k = p[f2027GroupBy] || '(Chưa phân loại)';
+          keys.add(k);
+          (piMap[k] ||= []).push(p);
+        });
+
+        filteredContracts.forEach(c => {
+          const k = c[f2027GroupBy] || '(Chưa phân loại)';
+          keys.add(k);
+          (ctMap[k] ||= []).push(c);
+        });
+
+        return [...keys]
+          .map(k => {
+            const cList = ctMap[k] || [];
+            const cSet = new Set(cList.map(c => String(c.ma_chkd || '').trim().toUpperCase()).filter(Boolean));
+            const detail = calcForecast2027Detail(piMap[k] || [], cList, cSet);
+            return { key: k, ...detail };
+          })
+          .filter(r => !f2027Search.trim() || String(r.key).toLowerCase().includes(f2027Search.toLowerCase()))
+          .sort((a, b) => b.total2027 - a.total2027);
+      }, [filteredPipe, filteredContracts, f2027GroupBy, f2027Search]);
+
+      const forecast2027TotalRow = useMemo(() => {
+        return forecast2027Rows.reduce((acc, r) => {
+          acc.chkdCarryover += parseVnNumber(r.chkdCarryover);
+          acc.chkdNew += parseVnNumber(r.chkdNew);
+          acc.contractCarryover += parseVnNumber(r.contractCarryover);
+          acc.totalCarryover += parseVnNumber(r.totalCarryover);
+          acc.total2027 += parseVnNumber(r.total2027);
+          return acc;
+        }, { chkdCarryover: 0, chkdNew: 0, contractCarryover: 0, totalCarryover: 0, total2027: 0 });
+      }, [forecast2027Rows]);
 
       const kpis = useMemo(
         () => calcSixKpis(baseSxkd, filteredPipe, filteredContracts, selectedOrder, selectedYear),
@@ -854,11 +987,11 @@
             const pct = kh > 0 ? (th / kh) * 100 : (th > 0 ? 9999 : 0);
             return { ...r, kh, th, forecast, pct };
           })
-          .sort((a, b) => b.pct - a.pct || b.th - a.th) // Sắp xếp giảm dần theo % hoàn thành
+          .sort((a, b) => b.pct - a.pct || b.th - a.th)
           .slice(0, 34);
-      
+
         return {
-          labels: list.map(r => `r.key({fmt(r.pct, 1)}%)`),
+          labels: list.map(r => `${r.key} (${fmt(r.pct, 1)}%)`),
           datasets: [
             {
               label: 'TH lũy kế',
@@ -1028,292 +1161,388 @@
                   </select>
                 </div>
 
-                <button
-                  onClick={() => fetchData(token, user.email, true)}
-                  className="px-3.5 py-1.5 bg-[#0094D9] hover:bg-[#007bb5] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0"
-                >
-                  <i className={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`}></i> Đồng bộ
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    onClick={() => setActiveTab(activeTab === "forecast2027" ? "overview" : "forecast2027")}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 border transition shrink-0 ${
+                      activeTab === "forecast2027"
+                        ? "bg-[#003B7A] text-white border-[#003B7A]"
+                        : "bg-sky-50 hover:bg-sky-100 text-[#003B7A] border-sky-200"
+                    }`}
+                  >
+                    <i className={`fa-solid ${activeTab === "forecast2027" ? "fa-chart-pie" : "fa-calendar-plus"}`}></i>
+                    {activeTab === "forecast2027" ? "Tổng quan" : "Dự báo 2027"}
+                  </button>
+
+                  <button
+                    onClick={() => fetchData(token, user.email, true)}
+                    className="px-3.5 py-1.5 bg-[#0094D9] hover:bg-[#007bb5] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0"
+                  >
+                    <i className={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`}></i> Đồng bộ
+                  </button>
+                </div>
               </div>
             </header>
 
             <div className="flex-1 overflow-y-auto overflow-x-hidden flex flex-col">
               <main className="flex-1 p-6 space-y-5 max-w-[1600px] w-full mx-auto">
-                {/* TẦNG 1: 6 THẺ KPI */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
-                  <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#003B7A]">
-                    <div className="text-[11px] font-bold text-slate-500 uppercase">KPI 1 • Hiệu quả HT KH</div>
-                    <div className="mt-1.5 flex items-baseline gap-1.5">
-                      <span className="text-2xl font-extrabold text-[#003B7A]">{fmt(kpis.htPct, 1)}%</span>
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-0.5">{fmt(kpis.th)} / {fmt(kpis.kh)} tr</div>
-                    <div className="w-full bg-slate-100 h-1.5 rounded-full mt-2 overflow-hidden">
-                      <div className="bg-[#0094D9] h-full" style={{ width: `${Math.min(100, kpis.htPct)}%` }}></div>
-                    </div>
-                  </div>
-
-                  <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-indigo-600">
-                    <div className="text-[11px] font-bold text-slate-500 uppercase">KPI 2 • Tổng Pipeline</div>
-                    <div className="mt-1.5 flex items-baseline gap-1">
-                      <span className="text-2xl font-extrabold text-indigo-700">{fmt(kpis.totalPipeVal)}</span>
-                      <span className="text-xs text-slate-400">tr</span>
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1">Tổng số lượng: <b>{kpis.totalPipeCount} deal</b></div>
-                  </div>
-
-                  <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#FFC000]">
-                    <div className="text-[11px] font-bold text-slate-500 uppercase">KPI 3 • Deal Đang Mở</div>
-                    <div className="mt-1.5 flex items-baseline gap-1">
-                      <span className="text-2xl font-extrabold text-amber-600">{fmt(kpis.openBudget)}</span>
-                      <span className="text-xs text-slate-400">tr</span>
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1">Trạng thái OPEN: <b>{kpis.openCount} deal</b></div>
-                  </div>
-
-                  <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#00B050]">
-                    <div className="text-[11px] font-bold text-slate-500 uppercase">KPI 4 • Deal Thành Công</div>
-                    <div className="mt-1.5 flex items-baseline gap-1">
-                      <span className="text-2xl font-extrabold text-[#00B050]">{fmt(kpis.closedBudget)}</span>
-                      <span className="text-xs text-slate-400">tr</span>
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1">Trạng thái CLOSED: <b>{kpis.closedCount} deal</b></div>
-                  </div>
-
-                  <div className={`kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 ${
-                    kpis.projPct >= 100 ? 'border-l-[#00B050]' : kpis.projPct >= 85 ? 'border-l-[#0094D9]' : 'border-l-[#D83A3A]'
-                  }`}>
-                    <div className="text-[11px] font-bold text-slate-500 uppercase">KPI 5 • Dự báo & DK HT</div>
-                    <div className="mt-1.5 flex items-baseline gap-1">
-                      <span className="text-2xl font-extrabold text-[#0094D9]">{fmt(kpis.totalForecast)}</span>
-                      <span className="text-xs text-slate-400">tr</span>
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1 truncate">
-                      Pipeline: <b>{fmt(kpis.openForecast)}</b> · HĐ: <b>{fmt(kpis.contractForecast)}</b>
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-0.5">
-                      Dự kiến HT: <b className={kpis.projPct >= 100 ? 'text-[#00B050]' : 'text-[#D83A3A]'}>{fmt(kpis.projPct, 1)}%</b>
-                    </div>
-                  </div>
-
-                  <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#D83A3A]">
-                    <div className="text-[11px] font-bold text-slate-500 uppercase">KPI 6 • Phủ Phễu & Net Gap</div>
-                    <div className="mt-1.5 flex items-baseline gap-2">
-                      <span className={`text-2xl font-extrabold ${kpis.coverage >= 3 ? 'text-[#00B050]' : kpis.coverage >= 1.5 ? 'text-amber-600' : 'text-[#D83A3A]'}`}>
-                        {fmt(kpis.coverage, 1)}x
-                      </span>
-                    </div>
-                    <div className="text-[11px] text-[#D83A3A] font-semibold mt-1">Net Gap: {fmt(kpis.netGap)} tr</div>
-                  </div>
-                </div>
-
-                {/* TẦNG 2: 2 BIỂU ĐỒ */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                  <div className="lg:col-span-5">
-                    <ChartBox
-                      id="chartTrend12M"
-                      title={`Xu hướng Doanh thu 12 tháng ${selectedYear ? `(${selectedYear})` : ''} (trVND)`}
-                      subtitle={`Kế hoạch đủ 12 tháng vs Thực hiện đến ${fThang || 'kỳ mới nhất'} (tháng chưa có TH = 0)`}
-                      type="bar"
-                      heightClass="h-72"
-                      data={chartTrend12MData}
-                      options={{
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: {
-                          legend: { position: 'top' },
-                          tooltip: {
-                            callbacks: {
-                              label: (ctx) => `${ctx.dataset.label}: ${fmt(ctx.parsed.y, 2)} tr`
-                            }
-                          }
-                        },
-                        scales: {
-                          y: {
-                            beginAtZero: true,
-                            ticks: {
-                              callback: (value) => fmt(value, 2)
-                            }
-                          }
-                        }
-                      }}
-                    />
-                  </div>
-                
-                  <div className="lg:col-span-7">
-                    <ChartBox
-                      id="chart34Ttp"
-                      title="Xếp hạng 34 TTP theo % Hoàn thành KH giảm dần"
-                      subtitle={`TH lũy kế + Dự báo vs KH 12 tháng đến ${fThang || 'kỳ mới nhất'}`}
-                      type="bar"
-                      heightClass="h-72"
-                      data={chart34TtpData}
-                      options={{
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: {
-                          legend: { position: 'top' },
-                          tooltip: {
-                            callbacks: {
-                              label: (ctx) => `${ctx.dataset.label}: ${fmt(ctx.parsed.y, 2)} tr`
-                            }
-                          }
-                        },
-                        scales: {
-                          x: {
-                            stacked: true,
-                            ticks: { autoSkip: false, maxRotation: 60, minRotation: 45, font: { size: 10 } }
-                          },
-                          y: {
-                            stacked: true,
-                            beginAtZero: true,
-                            ticks: {
-                              callback: (value) => fmt(value, 2)
-                            }
-                          }
-                        }
-                      }}
-                    />
-                  </div>
-                </div>
-
-                {/* TẦNG 3: DANH SÁCH PLO */}
-                <SixKpiTable
-                  title="Danh sách PLO theo đủ 6 KPIs điều hành"
-                  subtitle="Tổng hợp theo plo_code • Click vào dòng để xem Top Deal gánh Forecast"
-                  colLabel="Mã PLO"
-                  rows={ploRows}
-                  searchPlaceholder="Tìm mã PLO..."
-                  onInspect={setDetailGroup}
-                />
-
-                {/* TẦNG 4: BẢNG ĐIỀU HÀNH */}
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                  <div className="p-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <div className="inline-flex rounded-lg bg-slate-100 p-1">
-                        <button
-                          onClick={() => setGroupBy("ma_tinh")}
-                          className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${
-                            groupBy === "ma_tinh" ? "bg-[#003B7A] text-white" : "text-slate-600 hover:text-slate-900"
-                          }`}
-                        >
-                          Theo Địa bàn
-                        </button>
-                        <button
-                          onClick={() => setGroupBy("nhomspdv_code")}
-                          className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${
-                            groupBy === "nhomspdv_code" ? "bg-[#003B7A] text-white" : "text-slate-600 hover:text-slate-900"
-                          }`}
-                        >
-                          Theo Nhóm SPDV
-                        </button>
-                      </div>
-
-                      <div className="flex flex-wrap gap-1">
-                        {[
-                          { id: 'ALL', label: `Tất cả (${summaryRows.length})` },
-                          { id: 'THIEU_PHEU', label: '🔴 Thiếu phễu' },
-                          { id: 'NGHEN_CHOT', label: '🟡 Nghẽn chốt Deal' },
-                          { id: 'SAFE', label: '🟢 Về đích an toàn' }
-                        ].map(t => (
+                {activeTab === "forecast2027" ? (
+                  <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-sm font-bold text-[#003B7A] uppercase tracking-wide">
+                          Dự báo 2027 — CHKD & Hợp đồng ({fmt(forecast2027Rows.length, 0)})
+                        </h3>
+                        <div className="inline-flex rounded-lg bg-slate-100 p-0.5">
                           <button
-                            key={t.id} onClick={() => setQuickTab(t.id)}
-                            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition ${
-                              quickTab === t.id ? 'bg-[#0094D9] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                            onClick={() => setF2027GroupBy("ma_tinh")}
+                            className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${
+                              f2027GroupBy === "ma_tinh" ? "bg-[#003B7A] text-white" : "text-slate-600 hover:text-slate-900"
                             }`}
                           >
-                            {t.label}
+                            Theo Địa bàn
                           </button>
-                        ))}
+                          <button
+                            onClick={() => setF2027GroupBy("plo_code")}
+                            className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${
+                              f2027GroupBy === "plo_code" ? "bg-[#003B7A] text-white" : "text-slate-600 hover:text-slate-900"
+                            }`}
+                          >
+                            Theo PLO
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="relative w-full sm:w-64">
+                        <i className="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                        <input
+                          type="text"
+                          value={f2027Search}
+                          onChange={e => setF2027Search(e.target.value)}
+                          placeholder={f2027GroupBy === "ma_tinh" ? "Tìm địa bàn..." : "Tìm mã PLO..."}
+                          className="w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-[#0094D9]"
+                        />
                       </div>
                     </div>
 
-                    <div className="relative w-full lg:w-64">
-                      <i className="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
-                      <input
-                        type="text" value={search} onChange={e => setSearch(e.target.value)}
-                        placeholder="Tìm mã tỉnh / nhóm SPDV..."
-                        className="w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-[#0094D9]"
-                      />
+                    <div className="overflow-x-auto max-h-[650px] overflow-y-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead className="sticky top-0 z-10">
+                          <tr className="bg-slate-50 text-[#003B7A] uppercase text-[11px] border-b border-slate-200">
+                            <th className="py-2.5 px-3 font-bold">{f2027GroupBy === "ma_tinh" ? "Địa bàn" : "Mã PLO"}</th>
+                            <th className="py-2.5 px-3 font-bold text-right">CHKD • Chuyển tiếp (tr)</th>
+                            <th className="py-2.5 px-3 font-bold text-right">CHKD • Mới chốt 2027 (tr)</th>
+                            <th className="py-2.5 px-3 font-bold text-right">Hợp đồng • Chuyển tiếp (tr)</th>
+                            <th className="py-2.5 px-3 font-bold text-right">Tổng Chuyển tiếp (tr)</th>
+                            <th className="py-2.5 px-3 font-bold text-right">Tổng Dự báo 2027 (tr)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {forecast2027Rows.length === 0 ? (
+                            <tr><td colSpan="6" className="py-6 text-center text-slate-400">Không có dữ liệu dự báo 2027 phù hợp.</td></tr>
+                          ) : forecast2027Rows.map(row => (
+                            <tr key={row.key} className="hover:bg-sky-50/40">
+                              <td className="py-2.5 px-3 font-extrabold text-[#003B7A]">{row.key}</td>
+                              <td className="py-2.5 px-3 text-right">{fmt(row.chkdCarryover, 2)}</td>
+                              <td className="py-2.5 px-3 text-right font-bold text-[#00B050]">{fmt(row.chkdNew, 2)}</td>
+                              <td className="py-2.5 px-3 text-right font-semibold text-amber-700">{fmt(row.contractCarryover, 2)}</td>
+                              <td className="py-2.5 px-3 text-right font-semibold text-[#0094D9]">{fmt(row.totalCarryover, 2)}</td>
+                              <td className="py-2.5 px-3 text-right font-extrabold text-[#003B7A]">{fmt(row.total2027, 2)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                        <tfoot className="sticky bottom-0 bg-slate-100 border-t-2 border-slate-300 font-extrabold text-xs text-[#003B7A]">
+                          <tr>
+                            <td className="py-2.5 px-3 uppercase">Tổng cộng</td>
+                            <td className="py-2.5 px-3 text-right text-slate-800">{fmt(forecast2027TotalRow.chkdCarryover, 2)}</td>
+                            <td className="py-2.5 px-3 text-right text-[#00B050]">{fmt(forecast2027TotalRow.chkdNew, 2)}</td>
+                            <td className="py-2.5 px-3 text-right text-amber-700">{fmt(forecast2027TotalRow.contractCarryover, 2)}</td>
+                            <td className="py-2.5 px-3 text-right text-[#0094D9]">{fmt(forecast2027TotalRow.totalCarryover, 2)}</td>
+                            <td className="py-2.5 px-3 text-right text-[#003B7A]">{fmt(forecast2027TotalRow.total2027, 2)}</td>
+                          </tr>
+                        </tfoot>
+                      </table>
                     </div>
                   </div>
+                ) : (
+                  <>
+                    {/* TẦNG 1: 6 THẺ KPI */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
+                      <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#003B7A]">
+                        <div className="text-[11px] font-bold text-slate-500 uppercase">KPI 1 • Hiệu quả HT KH</div>
+                        <div className="mt-1.5 flex items-baseline gap-1.5">
+                          <span className="text-2xl font-extrabold text-[#003B7A]">{fmt(kpis.htPct, 1)}%</span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">{fmt(kpis.th, 2)} / {fmt(kpis.kh, 2)} tr</div>
+                        <div className="w-full bg-slate-100 h-1.5 rounded-full mt-2 overflow-hidden">
+                          <div className="bg-[#0094D9] h-full" style={{ width: `${Math.min(100, kpis.htPct)}%` }}></div>
+                        </div>
+                      </div>
 
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-xs">
-                      <thead>
-                        <tr className="bg-slate-50 text-[#003B7A] uppercase text-[11px] border-b border-slate-200">
-                          <th className="py-3 px-3 font-bold">{groupBy === 'ma_tinh' ? 'Địa bàn' : 'Nhóm SPDV'}</th>
-                          <th className="py-3 px-3 font-bold text-right">KH 12T</th>
-                          <th className="py-3 px-3 font-bold text-right">TH Lũy kế (% HT)</th>
-                          <th className="py-3 px-3 font-bold text-right">Gap cần bù</th>
-                          <th className="py-3 px-3 font-bold text-right">Deal Mở (OPEN)</th>
-                          <th className="py-3 px-3 font-bold text-right">Deal Đóng (CLOSED)</th>
-                          <th className="py-3 px-3 font-bold text-right">Tổng Dự báo</th>
-                          <th className="py-3 px-3 font-bold text-right">Dự kiến HT (%)</th>
-                          <th className="py-3 px-3 font-bold text-right">Net Gap / Phủ phễu</th>
-                          <th className="py-3 px-3 font-bold">Kịch bản Chỉ đạo</th>
-                          <th className="py-3 px-3 font-bold text-center">Soi Deal</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {visibleRows.length === 0 ? (
-                          <tr><td colSpan="11" className="py-8 text-center text-slate-400">Không có dữ liệu phù hợp bộ lọc.</td></tr>
-                        ) : visibleRows.map(r => (
-                          <tr key={r.key} className="hover:bg-sky-50/40 transition">
-                            <td className="py-3 px-3 font-extrabold text-[#003B7A]">{r.key}</td>
-                            <td className="py-3 px-3 text-right font-semibold">{fmt(r.kh)}</td>
-                            <td className="py-3 px-3 text-right">
-                              <div className="font-bold text-slate-800">{fmt(r.th)}</div>
-                              <div className="text-[10px] text-slate-500">{fmt(r.htPct, 1)}%</div>
-                            </td>
-                            <td className="py-3 px-3 text-right font-bold text-[#D83A3A]">{fmt(r.gap)}</td>
-                            <td className="py-3 px-3 text-right">
-                              <div className="font-bold text-amber-600">{fmt(r.openBudget)}</div>
-                              <div className="text-[10px] text-slate-500">{r.openCount} deal</div>
-                            </td>
-                            <td className="py-3 px-3 text-right">
-                              <div className="font-bold text-[#00B050]">{fmt(r.closedBudget)}</div>
-                              <div className="text-[10px] text-slate-500">{r.closedCount} deal</div>
-                            </td>
-                            <td className="py-3 px-3 text-right">
-                              <div className="font-bold text-[#0094D9]">{fmt(r.totalForecast)}</div>
-                              <div className="text-[10px] text-slate-400">OPEN: {fmt(r.openForecast)} · HĐ: {fmt(r.contractForecast)}</div>
-                            </td>
-                            <td className="py-3 px-3 text-right">
-                              <span className={`px-2 py-0.5 rounded-full font-bold text-[11px] ${
-                                r.projPct >= 100 ? 'bg-emerald-100 text-[#00B050]' : r.projPct >= 85 ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-[#D83A3A]'
-                              }`}>
-                                {fmt(r.projPct, 1)}%
-                              </span>
-                            </td>
-                            <td className="py-3 px-3 text-right">
-                              <div className={`font-bold ${r.netGap > 0 ? 'text-[#D83A3A]' : 'text-[#00B050]'}`}>
-                                {r.netGap > 0 ? `-${fmt(r.netGap)}` : 'Đủ bù'}
-                              </div>
-                              <div className="text-[10px] text-slate-500">Coverage: {fmt(r.coverage, 1)}x</div>
-                            </td>
-                            <td className="py-3 px-3">
-                              <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-bold ${
-                                r.scenario.color === 'red' ? 'bg-red-100 text-[#D83A3A]' :
-                                r.scenario.color === 'yellow' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-[#00B050]'
-                              }`}>
-                                {r.scenario.label}
-                              </span>
-                            </td>
-                            <td className="py-3 px-3 text-center">
+                      <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-indigo-600">
+                        <div className="text-[11px] font-bold text-slate-500 uppercase">KPI 2 • Tổng Pipeline</div>
+                        <div className="mt-1.5 flex items-baseline gap-1">
+                          <span className="text-2xl font-extrabold text-indigo-700">{fmt(kpis.totalPipeVal, 2)}</span>
+                          <span className="text-xs text-slate-400">tr</span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-1">Tổng số lượng: <b>{fmt(kpis.totalPipeCount, 0)} deal</b></div>
+                      </div>
+
+                      <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#FFC000]">
+                        <div className="text-[11px] font-bold text-slate-500 uppercase">KPI 3 • Deal Đang Mở</div>
+                        <div className="mt-1.5 flex items-baseline gap-1">
+                          <span className="text-2xl font-extrabold text-amber-600">{fmt(kpis.openBudget, 2)}</span>
+                          <span className="text-xs text-slate-400">tr</span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-1">Trạng thái OPEN: <b>{fmt(kpis.openCount, 0)} deal</b></div>
+                      </div>
+
+                      <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#00B050]">
+                        <div className="text-[11px] font-bold text-slate-500 uppercase">KPI 4 • Deal Thành Công</div>
+                        <div className="mt-1.5 flex items-baseline gap-1">
+                          <span className="text-2xl font-extrabold text-[#00B050]">{fmt(kpis.closedBudget, 2)}</span>
+                          <span className="text-xs text-slate-400">tr</span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-1">Trạng thái CLOSED: <b>{fmt(kpis.closedCount, 0)} deal</b></div>
+                      </div>
+
+                      <div className={`kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 ${
+                        kpis.projPct >= 100 ? 'border-l-[#00B050]' : kpis.projPct >= 85 ? 'border-l-[#0094D9]' : 'border-l-[#D83A3A]'
+                      }`}>
+                        <div className="text-[11px] font-bold text-slate-500 uppercase">KPI 5 • Dự báo & DK HT</div>
+                        <div className="mt-1.5 flex items-baseline gap-1">
+                          <span className="text-2xl font-extrabold text-[#0094D9]">{fmt(kpis.totalForecast, 2)}</span>
+                          <span className="text-xs text-slate-400">tr</span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-1 truncate">
+                          Pipeline: <b>{fmt(kpis.openForecast, 2)}</b> · HĐ: <b>{fmt(kpis.contractForecast, 2)}</b>
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          Dự kiến HT: <b className={kpis.projPct >= 100 ? 'text-[#00B050]' : 'text-[#D83A3A]'}>{fmt(kpis.projPct, 1)}%</b>
+                        </div>
+                      </div>
+
+                      <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#D83A3A]">
+                        <div className="text-[11px] font-bold text-slate-500 uppercase">KPI 6 • Phủ Phễu & Net Gap</div>
+                        <div className="mt-1.5 flex items-baseline gap-2">
+                          <span className={`text-2xl font-extrabold ${kpis.coverage >= 3 ? 'text-[#00B050]' : kpis.coverage >= 1.5 ? 'text-amber-600' : 'text-[#D83A3A]'}`}>
+                            {fmt(kpis.coverage, 1)}x
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#D83A3A] font-semibold mt-1">Net Gap: {fmt(kpis.netGap, 2)} tr</div>
+                      </div>
+                    </div>
+
+                    {/* TẦNG 2: 2 BIỂU ĐỒ */}
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                      <div className="lg:col-span-5">
+                        <ChartBox
+                          id="chartTrend12M"
+                          title={`Xu hướng Doanh thu 12 tháng ${selectedYear ? `(${selectedYear})` : ''} (trVND)`}
+                          subtitle={`Kế hoạch đủ 12 tháng vs Thực hiện đến ${fThang || 'kỳ mới nhất'} (tháng chưa có TH = 0)`}
+                          type="bar"
+                          heightClass="h-72"
+                          data={chartTrend12MData}
+                          options={{
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                              legend: { position: 'top' },
+                              tooltip: {
+                                callbacks: {
+                                  label: (ctx) => `${ctx.dataset.label}: ${fmt(ctx.parsed.y, 2)} tr`
+                                }
+                              }
+                            },
+                            scales: {
+                              y: {
+                                beginAtZero: true,
+                                ticks: {
+                                  callback: (value) => fmt(value, 2)
+                                }
+                              }
+                            }
+                          }}
+                        />
+                      </div>
+
+                      <div className="lg:col-span-7">
+                        <ChartBox
+                          id="chart34Ttp"
+                          title="Xếp hạng 34 TTP theo % Hoàn thành KH giảm dần"
+                          subtitle={`TH lũy kế + Dự báo vs KH 12 tháng đến ${fThang || 'kỳ mới nhất'}`}
+                          type="bar"
+                          heightClass="h-72"
+                          data={chart34TtpData}
+                          options={{
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                              legend: { position: 'top' },
+                              tooltip: {
+                                callbacks: {
+                                  label: (ctx) => `${ctx.dataset.label}: ${fmt(ctx.parsed.y, 2)} tr`
+                                }
+                              }
+                            },
+                            scales: {
+                              x: {
+                                stacked: true,
+                                ticks: { autoSkip: false, maxRotation: 60, minRotation: 45, font: { size: 10 } }
+                              },
+                              y: {
+                                stacked: true,
+                                beginAtZero: true,
+                                ticks: {
+                                  callback: (value) => fmt(value, 2)
+                                }
+                              }
+                            }
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* TẦNG 3: DANH SÁCH PLO */}
+                    <SixKpiTable
+                      title="Danh sách PLO theo đủ 6 KPIs điều hành"
+                      subtitle="Tổng hợp theo plo_code • Click vào dòng để xem Top Deal gánh Forecast"
+                      colLabel="Mã PLO"
+                      rows={ploRows}
+                      searchPlaceholder="Tìm mã PLO..."
+                      onInspect={setDetailGroup}
+                    />
+
+                    {/* TẦNG 4: BẢNG ĐIỀU HÀNH */}
+                    <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                      <div className="p-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div className="inline-flex rounded-lg bg-slate-100 p-1">
+                            <button
+                              onClick={() => setGroupBy("ma_tinh")}
+                              className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${
+                                groupBy === "ma_tinh" ? "bg-[#003B7A] text-white" : "text-slate-600 hover:text-slate-900"
+                              }`}
+                            >
+                              Theo Địa bàn
+                            </button>
+                            <button
+                              onClick={() => setGroupBy("nhomspdv_code")}
+                              className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${
+                                groupBy === "nhomspdv_code" ? "bg-[#003B7A] text-white" : "text-slate-600 hover:text-slate-900"
+                              }`}
+                            >
+                              Theo Nhóm SPDV
+                            </button>
+                          </div>
+
+                          <div className="flex flex-wrap gap-1">
+                            {[
+                              { id: 'ALL', label: `Tất cả (${fmt(summaryRows.length, 0)})` },
+                              { id: 'THIEU_PHEU', label: '🔴 Thiếu phễu' },
+                              { id: 'NGHEN_CHOT', label: '🟡 Nghẽn chốt Deal' },
+                              { id: 'SAFE', label: '🟢 Về đích an toàn' }
+                            ].map(t => (
                               <button
-                                onClick={() => setDetailGroup(r)}
-                                className="px-2.5 py-1.5 bg-[#0094D9]/10 hover:bg-[#0094D9] text-[#0094D9] hover:text-white rounded-lg font-semibold transition"
+                                key={t.id} onClick={() => setQuickTab(t.id)}
+                                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition ${
+                                  quickTab === t.id ? 'bg-[#0094D9] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                }`}
                               >
-                                Chi tiết
+                                {t.label}
                               </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="relative w-full lg:w-64">
+                          <i className="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                          <input
+                            type="text" value={search} onChange={e => setSearch(e.target.value)}
+                            placeholder="Tìm mã tỉnh / nhóm SPDV..."
+                            className="w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-[#0094D9]"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-xs">
+                          <thead>
+                            <tr className="bg-slate-50 text-[#003B7A] uppercase text-[11px] border-b border-slate-200">
+                              <th className="py-3 px-3 font-bold">{groupBy === 'ma_tinh' ? 'Địa bàn' : 'Nhóm SPDV'}</th>
+                              <th className="py-3 px-3 font-bold text-right">KH 12T</th>
+                              <th className="py-3 px-3 font-bold text-right">TH Lũy kế (% HT)</th>
+                              <th className="py-3 px-3 font-bold text-right">Gap cần bù</th>
+                              <th className="py-3 px-3 font-bold text-right">Deal Mở (OPEN)</th>
+                              <th className="py-3 px-3 font-bold text-right">Deal Đóng (CLOSED)</th>
+                              <th className="py-3 px-3 font-bold text-right">Tổng Dự báo</th>
+                              <th className="py-3 px-3 font-bold text-right">Dự kiến HT (%)</th>
+                              <th className="py-3 px-3 font-bold text-right">Net Gap / Phủ phễu</th>
+                              <th className="py-3 px-3 font-bold">Kịch bản Chỉ đạo</th>
+                              <th className="py-3 px-3 font-bold text-center">Soi Deal</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {visibleRows.length === 0 ? (
+                              <tr><td colSpan="11" className="py-8 text-center text-slate-400">Không có dữ liệu phù hợp bộ lọc.</td></tr>
+                            ) : visibleRows.map(r => (
+                              <tr key={r.key} className="hover:bg-sky-50/40 transition">
+                                <td className="py-3 px-3 font-extrabold text-[#003B7A]">{r.key}</td>
+                                <td className="py-3 px-3 text-right font-semibold">{fmt(r.kh, 2)}</td>
+                                <td className="py-3 px-3 text-right">
+                                  <div className="font-bold text-slate-800">{fmt(r.th, 2)}</div>
+                                  <div className="text-[10px] text-slate-500">{fmt(r.htPct, 1)}%</div>
+                                </td>
+                                <td className="py-3 px-3 text-right font-bold text-[#D83A3A]">{fmt(r.gap, 2)}</td>
+                                <td className="py-3 px-3 text-right">
+                                  <div className="font-bold text-amber-600">{fmt(r.openBudget, 2)}</div>
+                                  <div className="text-[10px] text-slate-500">{fmt(r.openCount, 0)} deal</div>
+                                </td>
+                                <td className="py-3 px-3 text-right">
+                                  <div className="font-bold text-[#00B050]">{fmt(r.closedBudget, 2)}</div>
+                                  <div className="text-[10px] text-slate-500">{fmt(r.closedCount, 0)} deal</div>
+                                </td>
+                                <td className="py-3 px-3 text-right">
+                                  <div className="font-bold text-[#0094D9]">{fmt(r.totalForecast, 2)}</div>
+                                  <div className="text-[10px] text-slate-400">OPEN: {fmt(r.openForecast, 2)} · HĐ: {fmt(r.contractForecast, 2)}</div>
+                                </td>
+                                <td className="py-3 px-3 text-right">
+                                  <span className={`px-2 py-0.5 rounded-full font-bold text-[11px] ${
+                                    r.projPct >= 100 ? 'bg-emerald-100 text-[#00B050]' : r.projPct >= 85 ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-[#D83A3A]'
+                                  }`}>
+                                    {fmt(r.projPct, 1)}%
+                                  </span>
+                                </td>
+                                <td className="py-3 px-3 text-right">
+                                  <div className={`font-bold ${r.netGap > 0 ? 'text-[#D83A3A]' : 'text-[#00B050]'}`}>
+                                    {r.netGap > 0 ? `-${fmt(r.netGap, 2)}` : 'Đủ bù'}
+                                  </div>
+                                  <div className="text-[10px] text-slate-500">Coverage: {fmt(r.coverage, 1)}x</div>
+                                </td>
+                                <td className="py-3 px-3">
+                                  <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-bold ${
+                                    r.scenario.color === 'red' ? 'bg-red-100 text-[#D83A3A]' :
+                                    r.scenario.color === 'yellow' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-[#00B050]'
+                                  }`}>
+                                    {r.scenario.label}
+                                  </span>
+                                </td>
+                                <td className="py-3 px-3 text-center">
+                                  <button
+                                    onClick={() => setDetailGroup(r)}
+                                    className="px-2.5 py-1.5 bg-[#0094D9]/10 hover:bg-[#0094D9] text-[#0094D9] hover:text-white rounded-lg font-semibold transition"
+                                  >
+                                    Chi tiết
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </>
+                )}
               </main>
 
               <footer className="bg-white border-t border-slate-200 px-6 py-3 text-[11px] text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-2 shrink-0">
@@ -1339,10 +1568,10 @@
 
                 <div className="flex-1 p-6 space-y-4 overflow-y-auto text-xs">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-                    <div><span className="text-slate-400">TH LK / KH 12T:</span><b className="block text-sm text-[#003B7A] mt-0.5">{fmt(detailGroup.th)} / {fmt(detailGroup.kh)} tr</b></div>
-                    <div><span className="text-slate-400">Gap cần bù:</span><b className="block text-sm text-[#D83A3A] mt-0.5">{fmt(detailGroup.gap)} tr</b></div>
-                    <div><span className="text-slate-400">Tổng Dự báo:</span><b className="block text-sm text-[#0094D9] mt-0.5">{fmt(detailGroup.totalForecast)} tr (OPEN: {fmt(detailGroup.openForecast)} · HĐ: {fmt(detailGroup.contractForecast)})</b></div>
-                    <div><span className="text-slate-400">Dự kiến HT / Net Gap:</span><b className="block text-sm mt-0.5">{fmt(detailGroup.projPct, 1)}% • Thiếu {fmt(detailGroup.netGap)} tr</b></div>
+                    <div><span className="text-slate-400">TH LK / KH 12T:</span><b className="block text-sm text-[#003B7A] mt-0.5">{fmt(detailGroup.th, 2)} / {fmt(detailGroup.kh, 2)} tr</b></div>
+                    <div><span className="text-slate-400">Gap cần bù:</span><b className="block text-sm text-[#D83A3A] mt-0.5">{fmt(detailGroup.gap, 2)} tr</b></div>
+                    <div><span className="text-slate-400">Tổng Dự báo:</span><b className="block text-sm text-[#0094D9] mt-0.5">{fmt(detailGroup.totalForecast, 2)} tr (OPEN: {fmt(detailGroup.openForecast, 2)} · HĐ: {fmt(detailGroup.contractForecast, 2)})</b></div>
+                    <div><span className="text-slate-400">Dự kiến HT / Net Gap:</span><b className="block text-sm mt-0.5">{fmt(detailGroup.projPct, 1)}% • Thiếu {fmt(detailGroup.netGap, 2)} tr</b></div>
                   </div>
 
                   <div className={`p-3.5 rounded-xl border ${
@@ -1355,7 +1584,7 @@
 
                   <div>
                     <div className="font-bold text-[#003B7A] mb-2 uppercase text-[11px]">
-                      Danh sách CHKD đang mở (OPEN) gánh Dự báo ({detailGroup.openDeals.length} cơ hội) (ĐVT: trđ)
+                      Danh sách CHKD đang mở (OPEN) gánh Dự báo ({fmt(detailGroup.openDeals.length, 0)} cơ hội) (ĐVT: trđ)
                     </div>
                     {detailGroup.openDeals.length === 0 ? (
                       <div className="p-6 bg-slate-50 rounded-lg text-center text-slate-400">Chưa có cơ hội OPEN nào trong 03_PIPELINE_DUAN.</div>
@@ -1380,13 +1609,13 @@
                               const soakDays = Math.round(parseVnNumber(d.songay_trangthai));
                               const supplyMonths = Math.round(parseVnNumber(d.tgian_cc));
                               const hinhThucLabel = d.hinhthuc_cungcap || '—';
-                              const monthPart = supplyMonths > 0 ? ` (${supplyMonths}T)` : '';
+                              const monthPart = supplyMonths > 0 ? ` (${fmt(supplyMonths, 0)}T)` : '';
                               const dueDateLabel = d.thang_dukienchot || d.thang || '—';
                               const hasPoc = normalizeVnText(d.co_poc) === 'có';
                               const stageDate = formatShortDate(
                                 d.ngay_trangthai || d.ngay_vao_trangthai
                               );
-                        
+
                               return (
                                 <tr key={d.ma_chkd || i} className="hover:bg-sky-50/40 align-top">
                                   <td className="py-2.5 px-3 w-72 break-words">
@@ -1446,4 +1675,3 @@
   </script>
 </body>
 </html>
-
