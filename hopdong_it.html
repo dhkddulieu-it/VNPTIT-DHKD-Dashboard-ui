@@ -779,19 +779,11 @@
                   </div>
 
                   <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#0094D9]">
-                    <div className="text-[11px] font-bold text-slate-500 uppercase">Kế hoạch DT 2026</div>
+                    <div className="text-[11px] font-bold text-slate-500 uppercase">Tổng DT đã ghi nhận</div>
                     <div className="mt-1.5 flex items-baseline gap-1">
                       <span className="text-2xl font-extrabold text-[#0094D9]">{fmtTr(kpis.tongDthu2026)}</span>
                     </div>
                     <div className="text-[11px] text-slate-500 mt-1">{filteredItems.length} dự án/hợp đồng</div>
-                  </div>
-
-                  <div className={`kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 ${achColor}`}>
-                    <div className="text-[11px] font-bold text-slate-500 uppercase">DT Đã ghi nhận / Đạt KH</div>
-                    <div className="mt-1.5 flex items-baseline gap-1">
-                      <span className="text-2xl font-extrabold text-slate-800">{fmtTr(kpis.tongDaGhiNhan)}</span>
-                    </div>
-                    <div className="text-[11px] font-bold text-slate-600 mt-1">Đạt {kpis.tyLeDat2026.toFixed(1)}% KH 2026</div>
                   </div>
 
                   <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#FFC000]">
@@ -803,7 +795,7 @@
                       className="text-[11px] text-slate-500 mt-1 truncate"
                       title={`Chi phí mua ngoài: ${fmtTr(kpis.tongChiMuaSam)} • Chi phí nội bộ: ${fmtTr(kpis.tongChiNoiBo)}`}
                     >
-                      Mua ngoài: <b>{fmtNum(kpis.tongChiMuaSam)}</b> <br />· Nội bộ: <b>{fmtNum(kpis.tongChiNoiBo)}</b>
+                      · Mua ngoài: <b>{fmtNum(kpis.tongChiMuaSam)} tr</b> <br />· Nội bộ: <b>{fmtNum(kpis.tongChiNoiBo)} tr</b>
                     </div>
                   </div>
 
