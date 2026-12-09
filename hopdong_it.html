@@ -274,9 +274,9 @@
         { id: 'p4', label: 'Quản lý POC', icon: 'fa-flask', href: 'poc.html' },
         { id: 'p5', label: 'Đấu thầu', icon: 'fa-gavel', href: 'dauthau.html' },
         { id: 'p6', label: 'Hợp đồng', icon: 'fa-file-contract', href: 'hopdong.html' },
-        { id: 'p6b', label: 'Hợp đồng IT', icon: 'fa-file-signature', href: 'hopdong_it.html', active: true },
         { id: 'p7', label: 'Triển khai', icon: 'fa-gears', href: 'po.html' },
-        { id: 'p8', label: 'Danh mục', icon: 'fa-database', href: 'danhmuc.html' }
+        { id: 'p8', label: 'Danh mục', icon: 'fa-database', href: 'danhmuc.html' },
+        { id: 'p6b', label: 'Hợp đồng IT', icon: 'fa-file-signature', href: 'hopdong_it.html', active: true }
       ];
 
       const clearSession = () => {
@@ -450,6 +450,7 @@
         let tongDthu2026 = 0;
         let tongDaGhiNhan = 0;
         let tongChiMuaSam = 0;
+        let tongChiNoiBo = 0;
         let tongChiPhi = 0;
         let tongChenhLech = 0;
         let soDuAnCham = 0;
@@ -466,6 +467,7 @@
           tongDthu2026 += Number(it.dthu2026 || 0);
           tongDaGhiNhan += Number(it.dthuDaGhiNhan || 0);
           tongChiMuaSam += Number(it.cfMuaSam || 0);
+          tongChiNoiBo += Number(it.cfNoibo || 0);
           tongChiPhi += Number(it.tongChiPhi || 0);
           tongChenhLech += Number(it.chenhLechThuChi || 0);
           if (it.isChamTienDo) {
@@ -772,7 +774,7 @@
                       <span className="text-2xl font-extrabold text-[#003B7A]">{fmtTr(kpis.tongGiaTriHd)}</span>
                     </div>
                     <div className="text-[11px] text-slate-500 mt-1 truncate" title={`VNPT: ${fmtTr(kpis.tongGiaTriVnpt)} • Liên danh: ${fmtTr(kpis.tongGiaTriLienDanh)}`}>
-                      VNPT: <b>{fmtNum(kpis.tongGiaTriVnpt)}</b> · LD: <b>{fmtNum(kpis.tongGiaTriLienDanh)}</b>
+                      · VNPT: <b>{fmtNum(kpis.tongGiaTriVnpt)}</b> <br />· LD: <b>{fmtNum(kpis.tongGiaTriLienDanh)}</b>
                     </div>
                   </div>
 
@@ -793,11 +795,16 @@
                   </div>
 
                   <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#FFC000]">
-                    <div className="text-[11px] font-bold text-slate-500 uppercase">Tiền Chi Mua sắm / Thuê ngoài</div>
+                    <div className="text-[11px] font-bold text-slate-500 uppercase">Tổng Chi phí</div>
                     <div className="mt-1.5 flex items-baseline gap-1">
-                      <span className="text-2xl font-extrabold text-amber-600">{fmtTr(kpis.tongChiMuaSam)}</span>
+                      <span className="text-2xl font-extrabold text-amber-600">{fmtTr(kpis.tongChiPhi)}</span>
                     </div>
-                    <div className="text-[11px] text-slate-500 mt-1">Tổng chi phí: <b>{fmtTr(kpis.tongChiPhi)}</b></div>
+                    <div
+                      className="text-[11px] text-slate-500 mt-1 truncate"
+                      title={`Chi phí mua ngoài: ${fmtTr(kpis.tongChiMuaSam)} • Chi phí nội bộ: ${fmtTr(kpis.tongChiNoiBo)}`}
+                    >
+                      Mua ngoài: <b>{fmtNum(kpis.tongChiMuaSam)}</b> <br />· Nội bộ: <b>{fmtNum(kpis.tongChiNoiBo)}</b>
+                    </div>
                   </div>
 
                   <div className={`kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 ${kpis.tongChenhLech >= 0 ? 'border-l-[#00B050]' : 'border-l-[#D83A3A]'}`}>
