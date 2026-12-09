@@ -1061,13 +1061,13 @@
                           <th className="py-2.5 px-3 font-bold whitespace-nowrap">DVKD</th>
                           <th className="py-2.5 px-3 font-bold">Khách hàng</th>
                           <th className="py-2.5 px-3 font-bold">Tên dự án / Số HĐ</th>
-                          <th className="py-2.5 px-3 font-bold min-w-[180px]">ĐV chủ trì / Master PM</th>
+                          <th className="py-2.5 px-3 font-bold min-w-[150px]">ĐV chủ trì / Master PM</th>
                           <th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">Giá trị HĐ</th>
                           <th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">Giá trị VNPT</th>
                           <th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">DT Đã ghi nhận</th>
                           <th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">Chi mua sắm</th>
-                          <th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">Chênh lệch Thu-Chi</th>
-                          <th className="py-2.5 px-3 font-bold min-w-[155px] whitespace-nowrap">Quyết toán</th>
+                          <th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">CL Thu-Chi</th>
+                          <th className="py-2.5 px-3 font-bold min-w-[135px] whitespace-nowrap">Quyết toán</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
@@ -1086,7 +1086,7 @@
                                 </div>
                               )}
                             </td>
-                            <td className="py-2.5 px-3 min-w-[180px]">
+                            <td className="py-2.5 px-3 min-w-[155px]">
                               <div className="py-2.5 px-3">ĐVCT: <span className="font-semibold">{it.donViChuTri}</span></div>
                               <div className="text-[11px] text-slate-500 ">PM: {it.masterPm}</div>
                             </td>
@@ -1097,7 +1097,7 @@
                             <td className={`py-2.5 px-3 text-right font-extrabold whitespace-nowrap ${it.chenhLechThuChi >= 0 ? 'text-[#00B050]' : 'text-[#D83A3A]'}`}>
                               {fmtNum(it.chenhLechThuChi)}
                             </td>
-                            <td className="py-2.5 px-3 min-w-[155px]">
+                            <td className="py-2.5 px-3 min-w-[135px]">
                               <div className="whitespace-nowrap">
                                 <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${
                                   it.trangThaiQuyetToan === 'Đã quyết toán' || it.trangThaiQuyetToan === 'Đã thanh lý'
