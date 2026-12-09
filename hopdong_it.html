@@ -66,6 +66,15 @@
       );
     };
 
+    // Lấy tên thầu phụ từ trường riêng hoặc trích xuất từ donViThucHien ("... | Thầu phụ/TM: XYZ")
+    const extractSubcontractor = (it) => {
+      const direct = String(it.tenThauPhu || it.ten_thauphu || '').trim();
+      if (direct && direct !== 'Chưa gán') return direct;
+      const dvth = String(it.donViThucHien || '');
+      const m = dvth.match(/Thầu phụ\/TM:\s*([^|]+)/i);
+      return m ? m[1].trim() : '';
+    };
+
     function VnptLogo({ size = "sm" }) {
       const imgCls = size === "lg" ? "h-12 w-auto" : "h-10 w-auto";
       return (
@@ -170,7 +179,7 @@
       );
     }
 
-    // ================== MÀN HÌNH ĐĂNG NHẬP (GIỐNG index.html) ==================
+    // ================== MÀN HÌNH ĐĂNG NHẬP ==================
     function LoginModal({ onLogin, loading, errorMsg }) {
       const [email, setEmail] = useState("");
       const [pin, setPin] = useState("");
@@ -372,10 +381,40 @@
         }
       }, []);
 
+      // Chuẩn hóa công thức tính cho từng dòng để KPI, Tầng 4, Tầng 5 và Popup luôn đồng nhất 100%
+      const normalizedItems = useMemo(() => {
+        return (items || []).map(it => {
+          const vnptVal = Number(it.giatriVnpt || 0);
+          const ldVal = Number(it.giatriLienDanh || 0);
+          const hdVal = Number(it.giatriHd || (vnptVal + ldVal));
+          const dt2025 = Number(it.dthu2025 || 0);
+          const dt2026 = Number(it.dthu2026 || 0);
+          const dthuDaGhiNhan = dt2025 + dt2026; // = dthu_2025 + dthu_phanbo_2026
+          const tongChiPhi = Number(it.tongChiPhi || 0);
+          const chenhLechThuChi = vnptVal - tongChiPhi; // = giatri_vnpt - tong_chiphi
+          const tenThauPhu = extractSubcontractor(it);
+
+          return {
+            ...it,
+            giatriVnpt: vnptVal,
+            giatriLienDanh: ldVal,
+            giatriHd: hdVal,
+            dthu2025: dt2025,
+            dthu2026: dt2026,
+            dthuDaGhiNhan,
+            cfMuaSam: Number(it.cfMuaSam || 0),
+            cfNoibo: Number(it.cfNoibo || 0),
+            tongChiPhi,
+            chenhLechThuChi,
+            tenThauPhu
+          };
+        });
+      }, [items]);
+
       const filterOptions = useMemo(() => {
         const uniq = (getter) => {
           const set = new Set(['Chưa gán']);
-          items.forEach(it => set.add(getter(it) || 'Chưa gán'));
+          normalizedItems.forEach(it => set.add(getter(it) || 'Chưa gán'));
           return Array.from(set).sort((a, b) => {
             if (a === 'Chưa gán') return 1;
             if (b === 'Chưa gán') return -1;
@@ -388,7 +427,7 @@
           donViChuTri: uniq(it => it.donViChuTri),
           masterPm: uniq(it => it.masterPm)
         };
-      }, [items]);
+      }, [normalizedItems]);
 
       const hasActiveFilter =
         fDvkd !== 'ALL' ||
@@ -412,7 +451,7 @@
 
       const filteredItems = useMemo(() => {
         const q = searchText.trim().toLowerCase();
-        return items.filter(it => {
+        return normalizedItems.filter(it => {
           const itemDvkd = it.dvkd || 'Chưa gán';
           if (fDvkd !== 'ALL' && itemDvkd !== fDvkd) return false;
           if (fKhachHang !== 'ALL' && it.khachHang !== fKhachHang) return false;
@@ -434,16 +473,15 @@
           }
 
           if (q) {
-            const hay = `${itemDvkd} ${it.khachHang} ${it.tenDuAn} ${it.soHopDong} ${it.donViChuTri} ${it.masterPm} ${it.donViThucHien} ${it.trangThaiQuyetToan}`.toLowerCase();
+            const hay = `${itemDvkd} ${it.khachHang} ${it.tenDuAn} ${it.soHopDong} ${it.tenThauPhu} ${it.donViChuTri} ${it.masterPm} ${it.donViThucHien} ${it.trangThaiQuyetToan}`.toLowerCase();
             if (!hay.includes(q)) return false;
           }
           return true;
         });
-      }, [items, fDvkd, fKhachHang, fDonViChuTri, fMasterPm, fQuyetToan, quickTab, searchText]);
+      }, [normalizedItems, fDvkd, fKhachHang, fDonViChuTri, fMasterPm, fQuyetToan, quickTab, searchText]);
 
       useEffect(() => { setPage(1); }, [fDvkd, fKhachHang, fDonViChuTri, fMasterPm, fQuyetToan, quickTab, searchText]);
 
-      
       const kpis = useMemo(() => {
         let tongGiaTriHd = 0;
         let tongGiaTriVnpt = 0;
@@ -457,31 +495,23 @@
         let dthuDuAnCham = 0;
 
         filteredItems.forEach(it => {
-          const vnptVal = Number(it.giatriVnpt || 0);
-          const ldVal = Number(it.giatriLienDanh || 0);
-          const hdVal = Number(it.giatriHd || (vnptVal + ldVal));
-          const dt2025 = Number(it.dthu2025 || 0);
-          const dt2026 = Number(it.dthu2026 || 0);
-          const dtGhiNhan = dt2025 + dt2026; // = dthu_2025 + dthu_phanbo_2026
-          const chiPhiVal = Number(it.tongChiPhi || 0);
-
-          tongGiaTriHd += hdVal;
-          tongGiaTriVnpt += vnptVal;
-          tongGiaTriLienDanh += ldVal;
-          tongDaGhiNhan += dtGhiNhan;
-          tongChiMuaSam += Number(it.cfMuaSam || 0);
-          tongChiNoiBo += Number(it.cfNoibo || 0);
-          tongChiPhi += chiPhiVal;
-          tongChenhLech += (vnptVal - chiPhiVal);
+          tongGiaTriHd += it.giatriHd;
+          tongGiaTriVnpt += it.giatriVnpt;
+          tongGiaTriLienDanh += it.giatriLienDanh;
+          tongDaGhiNhan += it.dthuDaGhiNhan;
+          tongChiMuaSam += it.cfMuaSam;
+          tongChiNoiBo += it.cfNoibo;
+          tongChiPhi += it.tongChiPhi;
+          tongChenhLech += it.chenhLechThuChi;
 
           if (it.isChamTienDo) {
             soDuAnCham += 1;
-            dthuDuAnCham += dt2026;
+            dthuDuAnCham += it.dthu2026;
           }
         });
 
-        // Tỷ lệ đạt so với giatri_vnpt
         const tyLeDatVnpt = tongGiaTriVnpt > 0 ? (tongDaGhiNhan / tongGiaTriVnpt) * 100 : 0;
+        const tySuatLoiNhuan = tongGiaTriVnpt > 0 ? (tongChenhLech / tongGiaTriVnpt) * 100 : 0;
 
         return {
           tongGiaTriHd,
@@ -493,18 +523,17 @@
           tongChiNoiBo,
           tongChiPhi,
           tongChenhLech,
+          tySuatLoiNhuan,
           soDuAnCham,
           dthuDuAnCham
         };
       }, [filteredItems]);
 
-      
-
       const stageCounts = useMemo(() => {
         const stages = ['Chưa quyết toán', 'Đang quyết toán', 'Đã quyết toán', 'Đã thanh lý', 'Chưa gán'];
         return stages.map(st => {
           const list = filteredItems.filter(it => it.trangThaiQuyetToan === st);
-          const sumVal = list.reduce((acc, x) => acc + Number(x.dthu2026 || 0), 0);
+          const sumVal = list.reduce((acc, x) => acc + x.dthu2026, 0);
           return { stage: st, count: list.length, sumVal };
         });
       }, [filteredItems]);
@@ -525,8 +554,8 @@
         const map = new Map();
         filteredItems.forEach(it => {
           const cur = map.get(it.khachHang) || { dt: 0, pnl: 0 };
-          cur.dt += Number(it.giatriVnpt || 0);
-          cur.pnl += Number(it.chenhLechThuChi || 0);
+          cur.dt += it.giatriVnpt;
+          cur.pnl += it.chenhLechThuChi;
           map.set(it.khachHang, cur);
         });
         const top10 = Array.from(map.entries()).sort((a, b) => b[1].dt - a[1].dt).slice(0, 10);
@@ -551,16 +580,18 @@
             name: key,
             soDuAn: 0,
             giaTriHd: 0,
+            giaTriVnpt: 0,
             dthuDaGhiNhan: 0,
             cfMuaSam: 0,
             chenhLech: 0,
             rows: []
           };
           cur.soDuAn += 1;
-          cur.giaTriHd += Number(it.giatriHd || (Number(it.giatriVnpt || 0) + Number(it.giatriLienDanh || 0)));
-          cur.dthuDaGhiNhan += Number(it.dthuDaGhiNhan || 0);
-          cur.cfMuaSam += Number(it.cfMuaSam || 0);
-          cur.chenhLech += Number(it.chenhLechThuChi || 0);
+          cur.giaTriHd += it.giatriHd;
+          cur.giaTriVnpt += it.giatriVnpt;
+          cur.dthuDaGhiNhan += it.dthuDaGhiNhan;
+          cur.cfMuaSam += it.cfMuaSam;
+          cur.chenhLech += it.chenhLechThuChi;
           cur.rows.push(it);
           map.set(key, cur);
         });
@@ -576,6 +607,7 @@
           groupLabel,
           groupName: groupRow.name,
           tongGiaTriHd: groupRow.giaTriHd,
+          tongGiaTriVnpt: groupRow.giaTriVnpt,
           tongDaGhiNhan: groupRow.dthuDaGhiNhan,
           tongChiMuaSam: groupRow.cfMuaSam,
           tongChenhLech: groupRow.chenhLech,
@@ -615,6 +647,11 @@
         kpis.tyLeDatVnpt >= 80 ? 'border-l-[#00B050]' :
         kpis.tyLeDatVnpt >= 50 ? 'border-l-[#FFC000]' :
         'border-l-[#D83A3A]';
+
+      const summaryObjectHeader =
+        summaryTab === 'KH' ? 'Khách hàng' :
+        summaryTab === 'DONVI' ? 'Đơn vị chủ trì' :
+        'Master PM';
 
       return (
         <div style={{ height: '100vh', width: '100vw', overflow: 'hidden' }} className="flex bg-[#F4F7FB]">
@@ -796,7 +833,7 @@
                       VNPT: <b>{fmtNum(kpis.tongGiaTriVnpt)}</b> · LD: <b>{fmtNum(kpis.tongGiaTriLienDanh)}</b>
                     </div>
                   </div>
-                
+
                   {/* KPI 2: Tổng DT Đã ghi nhận (= dthu_2025 + dthu_phanbo_2026) & Tỷ lệ đạt so với giatri_vnpt */}
                   <div className={`kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 ${achColor}`}>
                     <div className="text-[11px] font-bold text-slate-500 uppercase">Tổng DT Đã ghi nhận</div>
@@ -807,7 +844,7 @@
                       Đạt {kpis.tyLeDatVnpt.toFixed(1)}% giá trị VNPT ({filteredItems.length} HĐ)
                     </div>
                   </div>
-                
+
                   {/* KPI 3: Tổng Chi phí (Mua ngoài + Nội bộ) */}
                   <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#FFC000]">
                     <div className="text-[11px] font-bold text-slate-500 uppercase">Tổng Chi phí</div>
@@ -821,16 +858,19 @@
                       Mua ngoài: <b>{fmtNum(kpis.tongChiMuaSam)}</b> · Nội bộ: <b>{fmtNum(kpis.tongChiNoiBo)}</b>
                     </div>
                   </div>
-                
-                  {/* KPI 4: Chênh lệch Thu – Chi (giatri_vnpt - tong_chiphi) */}
+
+                  {/* KPI 4: Chênh lệch Thu – Chi + Tỷ suất lợi nhuận */}
                   <div className={`kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 ${kpis.tongChenhLech >= 0 ? 'border-l-[#00B050]' : 'border-l-[#D83A3A]'}`}>
                     <div className="text-[11px] font-bold text-slate-500 uppercase">Chênh lệch Thu – Chi</div>
                     <div className={`mt-1.5 flex items-baseline gap-1 ${kpis.tongChenhLech >= 0 ? 'text-[#00B050]' : 'text-[#D83A3A]'}`}>
                       <span className="text-2xl font-extrabold">{fmtTr(kpis.tongChenhLech)}</span>
                     </div>
                     <div className="text-[11px] text-slate-500 mt-1">giatri_vnpt trừ tong_chiphi</div>
+                    <div className={`text-[11px] font-bold mt-0.5 ${kpis.tySuatLoiNhuan >= 0 ? 'text-[#00B050]' : 'text-[#D83A3A]'}`}>
+                      Tỷ suất LN: {kpis.tySuatLoiNhuan.toFixed(1)}%
+                    </div>
                   </div>
-                
+
                   {/* KPI 5: Rủi ro Chậm tiến độ */}
                   <div
                     onClick={() => setQuickTab(quickTab === 'DELAY' ? 'ALL' : 'DELAY')}
@@ -930,24 +970,26 @@
                     <table className="w-full text-left border-collapse text-xs">
                       <thead className="bg-slate-50 text-[#003B7A] sticky top-0 z-10">
                         <tr className="border-b border-slate-200 uppercase text-[11px]">
-                          <th className="py-2.5 px-3 font-bold">Đối tượng</th>
+                          <th className="py-2.5 px-3 font-bold">{summaryObjectHeader}</th>
                           <th className="py-2.5 px-3 font-bold text-right">Số DA</th>
                           <th className="py-2.5 px-3 font-bold text-right">Tổng Giá trị HĐ</th>
+                          <th className="py-2.5 px-3 font-bold text-right">Giá trị VNPT</th>
                           <th className="py-2.5 px-3 font-bold text-right">DT Đã ghi nhận</th>
-                          <th className="py-2.5 px-3 font-bold text-right">Chi mua sắm</th>
-                          <th className="py-2.5 px-3 font-bold text-right">Chênh lệch Thu-Chi</th>
+                          <th className="py-2.5 px-3 font-bold text-right">Chi thuê mua ngoài</th>
+                          <th className="py-2.5 px-3 font-bold text-right">CL Thu-Chi</th>
                           <th className="py-2.5 px-3 font-bold text-center">Soi chi tiết</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {summaryRows.length === 0 ? (
-                          <tr><td colSpan="7" className="py-6 text-center text-slate-400">Không có dữ liệu.</td></tr>
+                          <tr><td colSpan="8" className="py-6 text-center text-slate-400">Không có dữ liệu.</td></tr>
                         ) : summaryRows.map(r => (
                           <tr key={r.name} className="hover:bg-sky-50/40 transition">
                             <td className="py-2.5 px-3 font-extrabold text-[#003B7A]">{r.name}</td>
                             <td className="py-2.5 px-3 text-right">{r.soDuAn}</td>
                             <td className="py-2.5 px-3 text-right font-semibold">{fmtNum(r.giaTriHd)}</td>
-                            <td className="py-2.5 px-3 text-right">{fmtNum(r.dthuDaGhiNhan)}</td>
+                            <td className="py-2.5 px-3 text-right font-semibold text-[#003B7A]">{fmtNum(r.giaTriVnpt)}</td>
+                            <td className="py-2.5 px-3 text-right font-semibold">{fmtNum(r.dthuDaGhiNhan)}</td>
                             <td className="py-2.5 px-3 text-right">{fmtNum(r.cfMuaSam)}</td>
                             <td className={`py-2.5 px-3 text-right font-bold ${r.chenhLech >= 0 ? 'text-[#00B050]' : 'text-[#D83A3A]'}`}>
                               {fmtNum(r.chenhLech)}
@@ -995,7 +1037,7 @@
                         type="text"
                         value={searchText}
                         onChange={(e) => setSearchText(e.target.value)}
-                        placeholder="Tìm DVKD, khách hàng, dự án, số HĐ, PM..."
+                        placeholder="Tìm DVKD, khách hàng, dự án, số HĐ, thầu phụ..."
                         className="w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-[#0094D9]"
                       />
                     </div>
@@ -1009,7 +1051,8 @@
                           <th className="py-2.5 px-3 font-bold">Khách hàng</th>
                           <th className="py-2.5 px-3 font-bold">Tên dự án / Số HĐ</th>
                           <th className="py-2.5 px-3 font-bold">ĐV chủ trì / Master PM</th>
-                          <th className="py-2.5 px-3 font-bold">ĐV thực hiện</th>
+                          <th className="py-2.5 px-3 font-bold text-right">Giá trị HĐ</th>
+                          <th className="py-2.5 px-3 font-bold text-right">Giá trị VNPT</th>
                           <th className="py-2.5 px-3 font-bold text-right">DT Đã ghi nhận</th>
                           <th className="py-2.5 px-3 font-bold text-right">Chi mua sắm</th>
                           <th className="py-2.5 px-3 font-bold text-right">Chênh lệch Thu-Chi</th>
@@ -1018,7 +1061,7 @@
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {pagedItems.length === 0 ? (
-                          <tr><td colSpan="9" className="py-8 text-center text-slate-400">Không có bản ghi phù hợp với bộ lọc hiện tại.</td></tr>
+                          <tr><td colSpan="10" className="py-8 text-center text-slate-400">Không có bản ghi phù hợp với bộ lọc hiện tại.</td></tr>
                         ) : pagedItems.map(it => (
                           <tr key={it.id} onClick={() => setSelectedRow(it)} className="hover:bg-sky-50/40 cursor-pointer transition">
                             <td className="py-2.5 px-3 font-semibold text-slate-600">{it.dvkd || 'Chưa gán'}</td>
@@ -1026,12 +1069,18 @@
                             <td className="py-2.5 px-3">
                               <div className="font-bold text-[#003B7A]">{it.tenDuAn}</div>
                               <div className="text-[11px] text-slate-400">HĐ: {it.soHopDong}</div>
+                              {it.tenThauPhu && (
+                                <div className="text-[11px] text-amber-700 font-semibold mt-0.5">
+                                  Thầu phụ: {it.tenThauPhu}
+                                </div>
+                              )}
                             </td>
                             <td className="py-2.5 px-3">
                               <div>ĐVCT: <span className="font-semibold">{it.donViChuTri}</span></div>
                               <div className="text-[11px] text-slate-500">PM: {it.masterPm}</div>
                             </td>
-                            <td className="py-2.5 px-3 max-w-[220px] truncate" title={it.donViThucHien}>{it.donViThucHien}</td>
+                            <td className="py-2.5 px-3 text-right font-semibold">{fmtNum(it.giatriHd)}</td>
+                            <td className="py-2.5 px-3 text-right font-semibold text-[#003B7A]">{fmtNum(it.giatriVnpt)}</td>
                             <td className="py-2.5 px-3 text-right font-semibold">{fmtNum(it.dthuDaGhiNhan)}</td>
                             <td className="py-2.5 px-3 text-right">{fmtNum(it.cfMuaSam)}</td>
                             <td className={`py-2.5 px-3 text-right font-extrabold ${it.chenhLechThuChi >= 0 ? 'text-[#00B050]' : 'text-[#D83A3A]'}`}>
@@ -1083,7 +1132,7 @@
           {/* =============== POPUP FORM "SOI CHI TIẾT" =============== */}
           {drillModal && (
             <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-              <div className="bg-white rounded-2xl shadow-2xl w-[80vw] max-w-5xl h-[85vh] flex flex-col overflow-hidden">
+              <div className="bg-white rounded-2xl shadow-2xl w-[85vw] max-w-6xl h-[85vh] flex flex-col overflow-hidden">
                 <div className="bg-[#003B7A] text-white px-6 py-4 flex justify-between items-center shrink-0">
                   <div>
                     <div className="text-[11px] uppercase text-sky-300">
@@ -1096,8 +1145,9 @@
                   </button>
                 </div>
 
-                <div className="px-6 py-3 bg-slate-50 border-b border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs shrink-0">
+                <div className="px-6 py-3 bg-slate-50 border-b border-slate-200 grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs shrink-0">
                   <div><span className="text-slate-400">Tổng Giá trị HĐ:</span><b className="block text-sm text-[#003B7A] mt-0.5">{fmtTr(drillModal.tongGiaTriHd)}</b></div>
+                  <div><span className="text-slate-400">Giá trị VNPT:</span><b className="block text-sm text-[#003B7A] mt-0.5">{fmtTr(drillModal.tongGiaTriVnpt)}</b></div>
                   <div><span className="text-slate-400">DT Đã ghi nhận:</span><b className="block text-sm text-slate-800 mt-0.5">{fmtTr(drillModal.tongDaGhiNhan)}</b></div>
                   <div><span className="text-slate-400">Chi mua sắm:</span><b className="block text-sm text-amber-600 mt-0.5">{fmtTr(drillModal.tongChiMuaSam)}</b></div>
                   <div><span className="text-slate-400">Chênh lệch Thu – Chi:</span><b className={`block text-sm mt-0.5 ${drillModal.tongChenhLech >= 0 ? 'text-[#00B050]' : 'text-[#D83A3A]'}`}>{fmtTr(drillModal.tongChenhLech)}</b></div>
@@ -1111,7 +1161,8 @@
                         <th className="py-2.5 px-3 font-bold">Khách hàng</th>
                         <th className="py-2.5 px-3 font-bold">Tên dự án / Số HĐ</th>
                         <th className="py-2.5 px-3 font-bold">ĐV chủ trì / Master PM</th>
-                        <th className="py-2.5 px-3 font-bold">ĐV thực hiện</th>
+                        <th className="py-2.5 px-3 font-bold text-right">Giá trị HĐ</th>
+                        <th className="py-2.5 px-3 font-bold text-right">Giá trị VNPT</th>
                         <th className="py-2.5 px-3 font-bold text-right">DT Đã ghi nhận</th>
                         <th className="py-2.5 px-3 font-bold text-right">Chi mua sắm</th>
                         <th className="py-2.5 px-3 font-bold text-right">Chênh lệch Thu-Chi</th>
@@ -1130,12 +1181,18 @@
                           <td className="py-2.5 px-3">
                             <div className="font-bold text-[#003B7A]">{it.tenDuAn}</div>
                             <div className="text-[11px] text-slate-400">HĐ: {it.soHopDong}</div>
+                            {it.tenThauPhu && (
+                              <div className="text-[11px] text-amber-700 font-semibold mt-0.5">
+                                Thầu phụ: {it.tenThauPhu}
+                              </div>
+                            )}
                           </td>
                           <td className="py-2.5 px-3">
                             <div>ĐVCT: <span className="font-semibold">{it.donViChuTri}</span></div>
                             <div className="text-[11px] text-slate-500">PM: {it.masterPm}</div>
                           </td>
-                          <td className="py-2.5 px-3 max-w-[200px] truncate" title={it.donViThucHien}>{it.donViThucHien}</td>
+                          <td className="py-2.5 px-3 text-right font-semibold">{fmtNum(it.giatriHd)}</td>
+                          <td className="py-2.5 px-3 text-right font-semibold text-[#003B7A]">{fmtNum(it.giatriVnpt)}</td>
                           <td className="py-2.5 px-3 text-right font-semibold">{fmtNum(it.dthuDaGhiNhan)}</td>
                           <td className="py-2.5 px-3 text-right">{fmtNum(it.cfMuaSam)}</td>
                           <td className={`py-2.5 px-3 text-right font-extrabold ${it.chenhLechThuChi >= 0 ? 'text-[#00B050]' : 'text-[#D83A3A]'}`}>
@@ -1150,7 +1207,7 @@
 
                 <div className="px-6 py-3 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
                   <button onClick={() => setDrillModal(null)} className="px-5 py-2 rounded-lg text-xs font-semibold bg-[#003B7A] text-white hover:bg-[#002855]">
-                    Đóng popup
+                    Đóng
                   </button>
                 </div>
               </div>
@@ -1186,6 +1243,14 @@
                     <div className="font-extrabold text-[#003B7A] mt-0.5">{selectedRow.trangThaiQuyetToan}</div>
                   </div>
                   <div className="bg-slate-50 p-3 rounded-lg">
+                    <div className="text-slate-400 font-semibold">Giá trị Hợp đồng</div>
+                    <div className="font-extrabold text-[#003B7A] mt-0.5">{fmtTr(selectedRow.giatriHd)}</div>
+                  </div>
+                  <div className="bg-slate-50 p-3 rounded-lg">
+                    <div className="text-slate-400 font-semibold">Giá trị VNPT</div>
+                    <div className="font-extrabold text-[#003B7A] mt-0.5">{fmtTr(selectedRow.giatriVnpt)}</div>
+                  </div>
+                  <div className="bg-slate-50 p-3 rounded-lg">
                     <div className="text-slate-400 font-semibold">DT Đã ghi nhận</div>
                     <div className="font-extrabold text-slate-800 mt-0.5">{fmtTr(selectedRow.dthuDaGhiNhan)}</div>
                   </div>
@@ -1201,8 +1266,8 @@
                     <div className="text-slate-400 font-semibold">Tổng chi phí</div>
                     <div className="font-extrabold text-slate-800 mt-0.5">{fmtTr(selectedRow.tongChiPhi)}</div>
                   </div>
-                  <div className="bg-slate-50 p-3 rounded-lg sm:col-span-2">
-                    <div className="text-slate-400 font-semibold">Chênh lệch Thu – Chi (giatri_it - tong_chiphi)</div>
+                  <div className="bg-slate-50 p-3 rounded-lg sm:col-span-3">
+                    <div className="text-slate-400 font-semibold">Chênh lệch Thu – Chi (giatri_vnpt - tong_chiphi)</div>
                     <div className={`font-extrabold mt-0.5 ${selectedRow.chenhLechThuChi >= 0 ? 'text-[#00B050]' : 'text-[#D83A3A]'}`}>
                       {fmtTr(selectedRow.chenhLechThuChi)}
                     </div>
