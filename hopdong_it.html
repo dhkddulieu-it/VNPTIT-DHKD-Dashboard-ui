@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VNPT-IT • Điều hành Hợp đồng IT (CLO_L0)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --vnpt-navy: #003B7A;
+      --vnpt-blue: #0094D9;
+      --vnpt-green: #00B050;
+      --vnpt-yellow: #FFC000;
+      --vnpt-red: #D83A3A;
+    }
+    body {
+      font-family: 'Nunito', sans-serif;
+      background-color: #F4F7FB;
+      color: #1E293B;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef } = React;
+
+    // Điền URL Web App API_MASTER của bạn vào đây
+    const API_URL = 'https://script.google.com/macros/s/AKfycby6E6r6KhZ54J6by2s1PF8MqtOSJu74GcyqO4GsFnSwWd-GmDScZFrS5Brq0IwXlO1N/exec';
+    const USER_STORAGE_KEY = 'vnpt_dhkd_user_v1';
+    const TOKEN_STORAGE_KEY = 'vnpt_dhkd_token_v1';
+    const PAGE_SIZE = 50;
+
+    const fmtTr = (n) => Number(n || 0).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' tr';
+    const fmtNum = (n) => Number(n || 0).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
+
+    // Kiểm tra quyền cấp CLO_L0 (hỗ trợ role hoặc name từ DMPHANQUYEN)
+    const isCloL0 = (u) => {
+      if (!u) return false;
+      return (
+        String(u.role || '').trim().toUpperCase() === 'CLO_L0' ||
+        String(u.name || '').trim().toUpperCase() === 'CLO_L0'
+      );
+    };
+
+    class ErrorBoundary extends React.Component {
+      constructor(props) {
+        super(props);
+        this.state = { hasError: false, message: '' };
+      }
+      static getDerivedStateFromError(error) {
+        return { hasError: true, message: error?.message || 'Lỗi hiển thị giao diện' };
+      }
+      render() {
+        if (this.state.hasError) {
+          return (
+            <div className="min-h-screen flex items-center justify-center p-6 bg-[#F4F7FB]">
+              <div className="max-w-md w-full bg-white rounded-xl border border-red-200 p-6 shadow-sm">
+                <h2 className="text-base font-extrabold text-[#D83A3A] mb-2">Đã xảy ra lỗi giao diện</h2>
+                <p className="text-xs text-slate-600 mb-4">{this.state.message}</p>
+                <button onClick={() => window.location.reload()} className="px-4 py-2 rounded-lg bg-[#003B7A] text-white text-xs font-bold">
+                  Tải lại trang
+                </button>
+              </div>
+            </div>
+          );
+        }
+        return this.props.children;
+      }
+    }
+
+    function ChartBox({ type, data, options, heightClass = 'h-64' }) {
+      const canvasRef = useRef(null);
+      const chartRef = useRef(null);
+
+      useEffect(() => {
+        if (!canvasRef.current) return;
+        if (chartRef.current) chartRef.current.destroy();
+        chartRef.current = new Chart(canvasRef.current.getContext('2d'), {
+          type,
+          data,
+          options: { responsive: true, maintainAspectRatio: false, ...options }
+        });
+        return () => { if (chartRef.current) chartRef.current.destroy(); };
+      }, [type, data, options]);
+
+      return (
+        <div className={`relative w-full ${heightClass}`}>
+          <canvas ref={canvasRef}></canvas>
+        </div>
+      );
+    }
+
+    // Popup thông báo khóa truy cập cho các cấp khác CLO_L0
+    function ForbiddenModal({ message, onBack }) {
+      if (!message) return null;
+      return (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-red-200 max-w-sm w-full p-6 shadow-2xl text-center space-y-3">
+            <div className="w-12 h-12 rounded-full bg-red-50 text-[#D83A3A] flex items-center justify-center mx-auto text-lg">
+              <i className="fa-solid fa-shield-halved"></i>
+            </div>
+            <h3 className="text-base font-extrabold text-[#003B7A]">Hạn chế quyền truy cập</h3>
+            <p className="text-sm font-extrabold text-[#D83A3A]">{message}</p>
+            <div className="pt-2 flex gap-2">
+              <a
+                href="index.html"
+                className="flex-1 py-2 rounded-lg border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50"
+              >
+                Về Tổng quan
+              </a>
+              <button
+                onClick={onBack}
+                className="flex-1 py-2 rounded-lg bg-[#003B7A] hover:bg-[#002b5a] text-white text-xs font-bold"
+              >
+                Đổi tài khoản
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // Modal đăng nhập chuẩn API_MASTER (?action=login&email=...&pin=...)
+    function LoginModal({ onSuccess, onForbidden }) {
+      const [email, setEmail] = useState('');
+      const [pin, setPin] = useState('');
+      const [loading, setLoading] = useState(false);
+      const [errText, setErrText] = useState('');
+
+      const handleLogin = async (e) => {
+        e.preventDefault();
+        setErrText('');
+        if (!email.trim() || !pin.trim()) {
+          setErrText('Vui lòng nhập đầy đủ Email và Mã PIN.');
+          return;
+        }
+        setLoading(true);
+        try {
+          const url = `${API_URL}?action=login&email=${encodeURIComponent(email.trim())}&pin=${encodeURIComponent(pin.trim())}`;
+          const res = await fetch(url);
+          const json = await res.json();
+
+          if (json.status !== 'success' || !json.authorized || !json.token) {
+            setErrText(json.message || 'Email hoặc Mã PIN không chính xác.');
+            return;
+          }
+
+          // Kiểm tra quyền cấp CLO_L0 ngay sau khi login
+          if (!isCloL0(json.user)) {
+            onForbidden('Chỉ cấp CLO_L0 mới được xem');
+            return;
+          }
+
+          localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(json.user));
+          localStorage.setItem(TOKEN_STORAGE_KEY, json.token);
+          onSuccess(json.user, json.token);
+        } catch (err) {
+          setErrText('Không kết nối được API_MASTER. Vui lòng kiểm tra lại API_URL.');
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      return (
+        <div className="min-h-screen flex items-center justify-center p-4 bg-[#F4F7FB]">
+          <form onSubmit={handleLogin} className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 shadow-md space-y-4">
+            <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
+              <img src="./logo-vnpt.png" alt="VNPT" className="h-9 object-contain" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#0094D9]">VNPT-IT • EXECUTIVE WAR-ROOM</div>
+                <h1 className="text-base font-extrabold text-[#003B7A]">Đăng nhập Phân hệ Hợp đồng IT</h1>
+              </div>
+            </div>
+
+            <div className="text-xs text-slate-500">
+              Phân quyền truy cập: <strong className="text-[#003B7A]">Chỉ cấp CLO_L0 mới được xem</strong>.
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Email</label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="tgd@vnpt.vn"
+                className="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:border-[#0094D9]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Mã PIN</label>
+              <input
+                type="password"
+                value={pin}
+                onChange={(e) => setPin(e.target.value)}
+                placeholder="••••••"
+                className="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:border-[#0094D9]"
+              />
+            </div>
+
+            {errText && (
+              <div className="text-xs font-bold text-[#D83A3A] bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                {errText}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-2.5 rounded-lg bg-[#0094D9] hover:bg-[#007bb5] text-white text-xs font-extrabold disabled:opacity-60"
+            >
+              {loading ? 'Đang xác thực...' : 'Đăng nhập'}
+            </button>
+          </form>
+        </div>
+      );
+    }
+
+    function App() {
+      const [token, setToken] = useState(() => localStorage.getItem(TOKEN_STORAGE_KEY) || '');
+      const [user, setUser] = useState(() => {
+        try {
+          return JSON.parse(localStorage.getItem(USER_STORAGE_KEY) || 'null');
+        } catch {
+          return null;
+        }
+      });
+      const [forbiddenMsg, setForbiddenMsg] = useState(() => {
+        try {
+          const savedUser = JSON.parse(localStorage.getItem(USER_STORAGE_KEY) || 'null');
+          if (savedUser && !isCloL0(savedUser)) return 'Chỉ cấp CLO_L0 mới được xem';
+          return '';
+        } catch {
+          return '';
+        }
+      });
+
+      const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+      const [loading, setLoading] = useState(false);
+      const [updatedAt, setUpdatedAt] = useState('Chưa đồng bộ');
+      const [items, setItems] = useState([]);
+
+      // Bộ lọc
+      const [fKhachHang, setFKhachHang] = useState('ALL');
+      const [fDonViChuTri, setFDonViChuTri] = useState('ALL');
+      const [fMasterPm, setFMasterPm] = useState('ALL');
+      const [fQuyetToan, setFQuyetToan] = useState('ALL');
+      const [quickTab, setQuickTab] = useState('ALL');
+      const [summaryTab, setSummaryTab] = useState('KH');
+      const [searchText, setSearchText] = useState('');
+      const [page, setPage] = useState(1);
+      const [selectedRow, setSelectedRow] = useState(null);
+
+      // Menu điều hướng chuẩn War-Room (giữ nguyên các file .html hiện có + bổ sung hopdong_it.html)
+      const navItems = [
+        { label: 'Tổng quan SXKD', href: 'index.html', icon: 'fa-chart-line', active: false },
+        { label: 'Khung pháp lý CĐS', href: 'phaply.html', icon: 'fa-landmark', active: false },
+        { label: 'Cơ hội kinh doanh', href: 'chkd.html', icon: 'fa-funnel-dollar', active: false },
+        { label: 'Quản lý POC', href: 'poc.html', icon: 'fa-flask', active: false },
+        { label: 'Đấu thầu', href: 'dauthau.html', icon: 'fa-gavel', active: false },
+        { label: 'Hợp đồng', href: 'hopdong.html', icon: 'fa-file-contract', active: false },
+        { label: 'Hợp đồng IT', href: 'hopdong_it.html', icon: 'fa-file-signature', active: true },
+        { label: 'Triển khai', href: 'po.html', icon: 'fa-gears', active: false },
+        { label: 'Danh mục', href: 'danhmuc.html', icon: 'fa-database', active: false }
+      ];
+
+      const clearSession = () => {
+        if (token) {
+          fetch(`${API_URL}?action=logout&token=${encodeURIComponent(token)}`).catch(() => {});
+        }
+        localStorage.removeItem(USER_STORAGE_KEY);
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+        setToken('');
+        setUser(null);
+        setItems([]);
+      };
+
+      const fetchHopDongIt = async (tk, forceRefresh = false) => {
+        if (!tk) return;
+        setLoading(true);
+        try {
+          const url = `${API_URL}?action=getHopDongItData&token=${encodeURIComponent(tk)}${forceRefresh ? '&refresh=1' : ''}`;
+          const res = await fetch(url);
+          const json = await res.json();
+
+          if (json.status !== 'success') {
+            if (json.code === 'FORBIDDEN_LEVEL') {
+              setForbiddenMsg(json.message || 'Chỉ cấp CLO_L0 mới được xem');
+              return;
+            }
+            if (json.code === 'UNAUTHORIZED') {
+              clearSession();
+              return;
+            }
+            return;
+          }
+
+          if (!isCloL0(json.user)) {
+            setForbiddenMsg('Chỉ cấp CLO_L0 mới được xem');
+            return;
+          }
+
+          setUser(json.user);
+          localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(json.user));
+          setUpdatedAt(json.updatedAt || '');
+          setItems(json.items || []);
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      useEffect(() => {
+        if (user && token && isCloL0(user)) {
+          fetchHopDongIt(token, false);
+        }
+      }, []);
+
+      // Danh sách lựa chọn bộ lọc (mặc định có "Chưa gán" cho các dòng còn thiếu)
+      const filterOptions = useMemo(() => {
+        const uniq = (getter) => {
+          const set = new Set(['Chưa gán']);
+          items.forEach(it => set.add(getter(it) || 'Chưa gán'));
+          return Array.from(set).sort((a, b) => {
+            if (a === 'Chưa gán') return 1;
+            if (b === 'Chưa gán') return -1;
+            return a.localeCompare(b, 'vi');
+          });
+        };
+        return {
+          khachHang: uniq(it => it.khachHang),
+          donViChuTri: uniq(it => it.donViChuTri),
+          masterPm: uniq(it => it.masterPm)
+        };
+      }, [items]);
+
+      const hasActiveFilter =
+        fKhachHang !== 'ALL' ||
+        fDonViChuTri !== 'ALL' ||
+        fMasterPm !== 'ALL' ||
+        fQuyetToan !== 'ALL' ||
+        quickTab !== 'ALL' ||
+        searchText.trim() !== '';
+
+      const clearFilters = () => {
+        setFKhachHang('ALL');
+        setFDonViChuTri('ALL');
+        setFMasterPm('ALL');
+        setFQuyetToan('ALL');
+        setQuickTab('ALL');
+        setSearchText('');
+        setPage(1);
+      };
+
+      const filteredItems = useMemo(() => {
+        const q = searchText.trim().toLowerCase();
+        return items.filter(it => {
+          if (fKhachHang !== 'ALL' && it.khachHang !== fKhachHang) return false;
+          if (fDonViChuTri !== 'ALL' && it.donViChuTri !== fDonViChuTri) return false;
+          if (fMasterPm !== 'ALL' && it.masterPm !== fMasterPm) return false;
+          if (fQuyetToan !== 'ALL' && it.trangThaiQuyetToan !== fQuyetToan) return false;
+
+          if (quickTab === 'DELAY' && !it.isChamTienDo) return false;
+          if (quickTab === 'NEG_PNL' && it.chenhLechThuChi >= 0) return false;
+          if (
+            quickTab === 'UNASSIGNED' &&
+            it.khachHang !== 'Chưa gán' &&
+            it.donViChuTri !== 'Chưa gán' &&
+            it.masterPm !== 'Chưa gán' &&
+            it.trangThaiQuyetToan !== 'Chưa gán'
+          ) {
+            return false;
+          }
+
+          if (q) {
+            const hay = `${it.khachHang} ${it.tenDuAn} ${it.soHopDong} ${it.donViChuTri} ${it.masterPm} ${it.donViThucHien} ${it.trangThaiQuyetToan}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }, [items, fKhachHang, fDonViChuTri, fMasterPm, fQuyetToan, quickTab, searchText]);
+
+      useEffect(() => { setPage(1); }, [fKhachHang, fDonViChuTri, fMasterPm, fQuyetToan, quickTab, searchText]);
+
+      // Tính 6 KPI cốt lõi (Triệu đồng)
+      const kpis = useMemo(() => {
+        let tongGiaTriVnpt = 0;
+        let tongDthu2026 = 0;
+        let tongDaGhiNhan = 0;
+        let tongChiMuaSam = 0;
+        let tongChiPhi = 0;
+        let tongChenhLech = 0;
+        let soDuAnCham = 0;
+        let dthuDuAnCham = 0;
+
+        filteredItems.forEach(it => {
+          tongGiaTriVnpt += it.giatriVnpt;
+          tongDthu2026 += it.dthu2026;
+          tongDaGhiNhan += it.dthuDaGhiNhan;
+          tongChiMuaSam += it.cfMuaSam;
+          tongChiPhi += it.tongChiPhi;
+          tongChenhLech += it.chenhLechThuChi;
+          if (it.isChamTienDo) {
+            soDuAnCham += 1;
+            dthuDuAnCham += it.dthu2026;
+          }
+        });
+
+        const tyLeDat2026 = tongDthu2026 > 0 ? (tongDaGhiNhan / tongDthu2026) * 100 : 0;
+        return {
+          tongGiaTriVnpt,
+          tongDthu2026,
+          tongDaGhiNhan,
+          tyLeDat2026,
+          tongChiMuaSam,
+          tongChiPhi,
+          tongChenhLech,
+          soDuAnCham,
+          dthuDuAnCham
+        };
+      }, [filteredItems]);
+
+      // Dải tiến trình quyết toán
+      const stageCounts = useMemo(() => {
+        const stages = ['Chưa quyết toán', 'Đang quyết toán', 'Đã quyết toán', 'Đã thanh lý', 'Chưa gán'];
+        return stages.map(st => {
+          const list = filteredItems.filter(it => it.trangThaiQuyetToan === st);
+          const sumVal = list.reduce((acc, x) => acc + x.dthu2026, 0);
+          return { stage: st, count: list.length, sumVal };
+        });
+      }, [filteredItems]);
+
+      // Biểu đồ 1: Điểm rơi doanh thu 2026 theo tháng
+      const chartMonthData = useMemo(() => {
+        const labels = ['T01', 'T02', 'T03', 'T04', 'T05', 'T06', 'T07', 'T08', 'T09', 'T10', 'T11', 'T12'];
+        const vals = Array(12).fill(0);
+        filteredItems.forEach(it => {
+          (it.months2026 || []).forEach((v, idx) => { vals[idx] += Number(v || 0); });
+        });
+        return {
+          labels,
+          datasets: [{ label: 'DT phân bổ 2026 (tr)', data: vals, backgroundColor: '#0094D9', borderRadius: 6 }]
+        };
+      }, [filteredItems]);
+
+      // Biểu đồ 2: Top 10 Khách hàng
+      const chartKhData = useMemo(() => {
+        const map = new Map();
+        filteredItems.forEach(it => {
+          const cur = map.get(it.khachHang) || { dt: 0, pnl: 0 };
+          cur.dt += it.giatriVnpt;
+          cur.pnl += it.chenhLechThuChi;
+          map.set(it.khachHang, cur);
+        });
+        const top10 = Array.from(map.entries()).sort((a, b) => b[1].dt - a[1].dt).slice(0, 10);
+        return {
+          labels: top10.map(([k]) => (k.length > 22 ? k.slice(0, 22) + '…' : k)),
+          datasets: [
+            { label: 'Giá trị HĐ VNPT (tr)', data: top10.map(([, v]) => v.dt), backgroundColor: '#003B7A', borderRadius: 4 },
+            { label: 'Chênh lệch Thu – Chi (tr)', data: top10.map(([, v]) => v.pnl), backgroundColor: '#00B050', borderRadius: 4 }
+          ]
+        };
+      }, [filteredItems]);
+
+      // Bảng tổng hợp nhanh tầng 4
+      const summaryRows = useMemo(() => {
+        const map = new Map();
+        filteredItems.forEach(it => {
+          const key =
+            summaryTab === 'KH' ? it.khachHang :
+            summaryTab === 'DONVI' ? it.donViChuTri :
+            it.masterPm;
+          const cur = map.get(key) || {
+            name: key,
+            soDuAn: 0,
+            giaTriVnpt: 0,
+            dthuDaGhiNhan: 0,
+            cfMuaSam: 0,
+            chenhLech: 0
+          };
+          cur.soDuAn += 1;
+          cur.giaTriVnpt += it.giatriVnpt;
+          cur.dthuDaGhiNhan += it.dthuDaGhiNhan;
+          cur.cfMuaSam += it.cfMuaSam;
+          cur.chenhLech += it.chenhLechThuChi;
+          map.set(key, cur);
+        });
+        return Array.from(map.values()).sort((a, b) => b.giaTriVnpt - a.giaTriVnpt);
+      }, [filteredItems, summaryTab]);
+
+      const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
+      const pagedItems = filteredItems.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+      // Nếu không phải cấp CLO_L0 -> chỉ bật thông báo chặn truy cập
+      if (forbiddenMsg) {
+        return (
+          <ForbiddenModal
+            message={forbiddenMsg}
+            onBack={() => {
+              setForbiddenMsg('');
+              clearSession();
+            }}
+          />
+        );
+      }
+
+      if (!user || !token) {
+        return (
+          <>
+            <LoginModal
+              onSuccess={(u, tk) => {
+                setUser(u);
+                setToken(tk);
+                fetchHopDongIt(tk, false);
+              }}
+              onForbidden={(msg) => setForbiddenMsg(msg)}
+            />
+            <ForbiddenModal message={forbiddenMsg} onBack={() => setForbiddenMsg('')} />
+          </>
+        );
+      }
+
+      const achColor =
+        kpis.tyLeDat2026 >= 80 ? 'border-[#00B050]' :
+        kpis.tyLeDat2026 >= 50 ? 'border-[#FFC000]' :
+        'border-[#D83A3A]';
+
+      return (
+        <div className="min-h-screen flex bg-[#F4F7FB] text-[#1E293B]">
+          {/* 1. SIDEBAR */}
+          <aside className={`${sidebarCollapsed ? 'w-14' : 'w-52'} bg-[#003B7A] text-white flex flex-col shrink-0 shadow-xl z-20 transition-all`}>
+            <div className="h-16 lg:h-28 px-3 flex items-center justify-between border-b border-white/10 shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <img src="./logo-vnpt.png" alt="VNPT" className="h-7 w-auto brightness-0 invert shrink-0" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                {!sidebarCollapsed && (
+                  <div className="truncate">
+                    <div className="text-xs font-extrabold tracking-wide truncate">VNPT-IT • KDGP</div>
+                    <div className="text-[10px] text-sky-200 truncate">Executive War-Room</div>
+                  </div>
+                )}
+              </div>
+              <button onClick={() => setSidebarCollapsed(!sidebarCollapsed)} className="text-white/80 hover:text-white p-1.5 rounded-lg" title="Thu gọn / Mở rộng menu">
+                <i className="fa-solid fa-bars text-xs"></i>
+              </button>
+            </div>
+
+            <nav className="flex-1 py-3 px-2 space-y-1 overflow-y-auto">
+              {navItems.map(item => (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-semibold transition ${
+                    item.active ? 'bg-[#0094D9] text-white shadow-md' : 'text-slate-200 hover:bg-white/10'
+                  }`}
+                  title={item.label}
+                >
+                  <i className={`fa-solid ${item.icon} w-4 text-center shrink-0`}></i>
+                  {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                </a>
+              ))}
+            </nav>
+          </aside>
+
+          {/* KHUNG PHẢI: HEADER + MAIN + FOOTER */}
+          <div className="flex-1 flex flex-col min-w-0">
+            {/* 2. HEADER */}
+            <header className="bg-white border-b border-slate-200 px-6 py-2.5 lg:py-0 lg:h-28 flex flex-col justify-center sticky top-0 z-10 shadow-sm shrink-0">
+              <div className="flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#0094D9]">
+                    PHÂN HỆ • HOPDONG_IT (CHỈ CẤP CLO_L0)
+                  </div>
+                  <h1 className="text-lg font-extrabold text-[#003B7A] leading-tight truncate">
+                    Điều hành Hợp đồng IT, Doanh thu & Hiệu quả Thu Chi
+                  </h1>
+                </div>
+
+                <div className="flex items-center gap-3 shrink-0">
+                  <div className="text-right hidden sm:block" title={`${user.email} • ${user.role} • ${user.scope}`}>
+                    <div className="text-xs font-extrabold text-slate-800 truncate max-w-[200px]">{user.email}</div>
+                    <div className="text-[11px] font-bold text-[#0094D9]">{user.role} • {user.scope}</div>
+                  </div>
+                  <button
+                    onClick={clearSession}
+                    className="px-3 py-1.5 rounded-lg border border-red-200 bg-red-50/70 hover:bg-red-100 text-[#D83A3A] text-xs font-bold"
+                  >
+                    Đăng xuất
+                  </button>
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <select value={fKhachHang} onChange={(e) => setFKhachHang(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700">
+                    <option value="ALL">Tất cả Khách hàng</option>
+                    {filterOptions.khachHang.map(v => <option key={v} value={v}>{v}</option>)}
+                  </select>
+
+                  <select value={fDonViChuTri} onChange={(e) => setFDonViChuTri(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700">
+                    <option value="ALL">Tất cả Đơn vị chủ trì</option>
+                    {filterOptions.donViChuTri.map(v => <option key={v} value={v}>{v}</option>)}
+                  </select>
+
+                  <select value={fMasterPm} onChange={(e) => setFMasterPm(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700">
+                    <option value="ALL">Tất cả Master PM</option>
+                    {filterOptions.masterPm.map(v => <option key={v} value={v}>{v}</option>)}
+                  </select>
+
+                  <select value={fQuyetToan} onChange={(e) => setFQuyetToan(e.target.value)} className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-700">
+                    <option value="ALL">Tất cả Trạng thái quyết toán</option>
+                    <option value="Đã quyết toán">Đã quyết toán</option>
+                    <option value="Đang quyết toán">Đang quyết toán</option>
+                    <option value="Đã thanh lý">Đã thanh lý</option>
+                    <option value="Chưa quyết toán">Chưa quyết toán</option>
+                    <option value="Chưa gán">Chưa gán</option>
+                  </select>
+
+                  {hasActiveFilter && (
+                    <button onClick={clearFilters} className="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold">
+                      Xóa lọc
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  onClick={() => fetchHopDongIt(token, true)}
+                  disabled={loading}
+                  className="px-3.5 py-1.5 bg-[#0094D9] hover:bg-[#007bb5] text-white rounded-lg text-xs font-bold"
+                >
+                  {loading ? 'Đang đồng bộ...' : 'Đồng bộ'}
+                </button>
+              </div>
+            </header>
+
+            {/* 3. NỘI DUNG CHÍNH (5 TẦNG) */}
+            <main className="flex-1 p-6 space-y-5 max-w-[1600px] w-full mx-auto">
+              {/* Tầng 1: 6 Thẻ KPI cốt lõi */}
+              <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+                <div className="bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-[#003B7A]">
+                  <div className="text-[11px] font-bold text-slate-500">Tổng Giá trị HĐ VNPT</div>
+                  <div className="text-lg font-extrabold text-[#003B7A] mt-1">{fmtTr(kpis.tongGiaTriVnpt)}</div>
+                  <div className="text-[11px] text-slate-400 mt-1">{filteredItems.length} dự án/hợp đồng</div>
+                </div>
+
+                <div className="bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-[#0094D9]">
+                  <div className="text-[11px] font-bold text-slate-500">Kế hoạch DT 2026</div>
+                  <div className="text-lg font-extrabold text-[#0094D9] mt-1">{fmtTr(kpis.tongDthu2026)}</div>
+                  <div className="text-[11px] text-slate-400 mt-1">Phân bổ năm 2026</div>
+                </div>
+
+                <div className={`bg-white rounded-xl border border-slate-200 p-4 border-l-4 ${achColor}`}>
+                  <div className="text-[11px] font-bold text-slate-500">DT Đã ghi nhận / Đạt KH</div>
+                  <div className="text-lg font-extrabold text-slate-800 mt-1">{fmtTr(kpis.tongDaGhiNhan)}</div>
+                  <div className="text-[11px] font-bold text-slate-600 mt-1">Đạt {kpis.tyLeDat2026.toFixed(1)}% KH 2026</div>
+                </div>
+
+                <div className="bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-[#FFC000]">
+                  <div className="text-[11px] font-bold text-slate-500">Tiền Chi Mua sắm Thiết bị / TN</div>
+                  <div className="text-lg font-extrabold text-slate-800 mt-1">{fmtTr(kpis.tongChiMuaSam)}</div>
+                  <div className="text-[11px] text-slate-400 mt-1">Tổng chi phí P&L: {fmtTr(kpis.tongChiPhi)}</div>
+                </div>
+
+                <div className={`bg-white rounded-xl border border-slate-200 p-4 border-l-4 ${kpis.tongChenhLech >= 0 ? 'border-[#00B050]' : 'border-[#D83A3A]'}`}>
+                  <div className="text-[11px] font-bold text-slate-500">Chênh lệch Thu – Chi (P&L)</div>
+                  <div className={`text-lg font-extrabold mt-1 ${kpis.tongChenhLech >= 0 ? 'text-[#00B050]' : 'text-[#D83A3A]'}`}>
+                    {fmtTr(kpis.tongChenhLech)}
+                  </div>
+                  <div className="text-[11px] text-slate-400 mt-1">Thực nhận IT trừ Tổng chi</div>
+                </div>
+
+                <div
+                  onClick={() => setQuickTab(quickTab === 'DELAY' ? 'ALL' : 'DELAY')}
+                  className="cursor-pointer bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-[#D83A3A] hover:bg-red-50/30"
+                >
+                  <div className="text-[11px] font-bold text-slate-500">Rủi ro Chậm tiến độ</div>
+                  <div className="text-lg font-extrabold text-[#D83A3A] mt-1">{kpis.soDuAnCham} dự án</div>
+                  <div className="text-[11px] text-slate-500 mt-1">DT 2026 liên quan: {fmtTr(kpis.dthuDuAnCham)}</div>
+                </div>
+              </section>
+
+              {/* Tầng 2: Tiến độ nghiệm thu & quyết toán */}
+              <section className="bg-white rounded-xl border border-slate-200 p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#003B7A]">
+                    Trạng thái Nghiệm thu & Quyết toán Hợp đồng IT
+                  </h2>
+                  {fQuyetToan !== 'ALL' && (
+                    <button onClick={() => setFQuyetToan('ALL')} className="text-xs font-bold text-[#0094D9]">
+                      Bỏ lọc trạng thái
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                  {stageCounts.map(st => {
+                    const active = fQuyetToan === st.stage;
+                    const badgeColor =
+                      st.stage === 'Đã quyết toán' || st.stage === 'Đã thanh lý' ? 'bg-[#00B050]' :
+                      st.stage === 'Đang quyết toán' ? 'bg-[#FFC000] text-slate-900' :
+                      st.stage === 'Chưa gán' ? 'bg-[#D83A3A]' :
+                      'bg-[#0094D9]';
+                    return (
+                      <button
+                        key={st.stage}
+                        onClick={() => setFQuyetToan(active ? 'ALL' : st.stage)}
+                        className={`text-left p-3 rounded-xl border transition ${
+                          active ? 'border-[#003B7A] bg-sky-50/70 ring-2 ring-[#0094D9]/30' : 'border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-extrabold text-slate-800 truncate">{st.stage}</span>
+                          <span className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold text-white ${badgeColor}`}>
+                            {st.count}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-1.5">DT 2026: {fmtTr(st.sumVal)}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* Tầng 3: Biểu đồ phân tích */}
+              <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="bg-white rounded-xl border border-slate-200 p-4">
+                  <h3 className="text-xs font-extrabold text-[#003B7A] mb-3">Điểm rơi Doanh thu 2026 theo tháng (tr)</h3>
+                  <ChartBox type="bar" data={chartMonthData} />
+                </div>
+                <div className="bg-white rounded-xl border border-slate-200 p-4">
+                  <h3 className="text-xs font-extrabold text-[#003B7A] mb-3">Top 10 Khách hàng: Giá trị HĐ VNPT vs Chênh lệch Thu Chi (tr)</h3>
+                  <ChartBox type="bar" data={chartKhData} />
+                </div>
+              </section>
+
+              {/* Tầng 4: Bảng tổng hợp nhanh */}
+              <section className="bg-white rounded-xl border border-slate-200 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#003B7A]">Tổng hợp Nhanh Điều hành</h2>
+                  <div className="flex gap-1.5">
+                    {[
+                      { id: 'KH', label: 'Theo Khách hàng' },
+                      { id: 'DONVI', label: 'Theo Đơn vị chủ trì' },
+                      { id: 'PM', label: 'Theo Master PM' }
+                    ].map(t => (
+                      <button
+                        key={t.id}
+                        onClick={() => setSummaryTab(t.id)}
+                        className={`px-3 py-1 rounded-lg text-xs font-bold ${
+                          summaryTab === t.id ? 'bg-[#003B7A] text-white' : 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto max-h-72">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead className="bg-slate-50 text-slate-600 sticky top-0">
+                      <tr>
+                        <th className="p-2.5 font-extrabold">Đối tượng</th>
+                        <th className="p-2.5 font-extrabold text-right">Số DA</th>
+                        <th className="p-2.5 font-extrabold text-right">Giá trị HĐ VNPT</th>
+                        <th className="p-2.5 font-extrabold text-right">DT Đã ghi nhận</th>
+                        <th className="p-2.5 font-extrabold text-right">Chi mua sắm</th>
+                        <th className="p-2.5 font-extrabold text-right">Chênh lệch Thu-Chi</th>
+                        <th className="p-2.5 font-extrabold text-center">Soi nhanh</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {summaryRows.map(r => (
+                        <tr key={r.name} className="hover:bg-slate-50">
+                          <td className="p-2.5 font-bold text-slate-800">{r.name}</td>
+                          <td className="p-2.5 text-right">{r.soDuAn}</td>
+                          <td className="p-2.5 text-right font-semibold">{fmtNum(r.giaTriVnpt)}</td>
+                          <td className="p-2.5 text-right">{fmtNum(r.dthuDaGhiNhan)}</td>
+                          <td className="p-2.5 text-right">{fmtNum(r.cfMuaSam)}</td>
+                          <td className={`p-2.5 text-right font-bold ${r.chenhLech >= 0 ? 'text-[#00B050]' : 'text-[#D83A3A]'}`}>
+                            {fmtNum(r.chenhLech)}
+                          </td>
+                          <td className="p-2.5 text-center">
+                            <button
+                              onClick={() => {
+                                if (summaryTab === 'KH') setFKhachHang(r.name);
+                                if (summaryTab === 'DONVI') setFDonViChuTri(r.name);
+                                if (summaryTab === 'PM') setFMasterPm(r.name);
+                              }}
+                              className="px-2 py-1 rounded bg-sky-50 text-[#0094D9] font-bold hover:bg-sky-100"
+                            >
+                              Lọc
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              {/* Tầng 5: Bảng chi tiết dự án */}
+              <section className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { id: 'ALL', label: 'Tất cả dự án' },
+                      { id: 'DELAY', label: 'Chậm tiến độ' },
+                      { id: 'NEG_PNL', label: 'Chênh lệch thu chi âm' },
+                      { id: 'UNASSIGNED', label: 'Còn thiếu thông tin (Chưa gán)' }
+                    ].map(tab => (
+                      <button
+                        key={tab.id}
+                        onClick={() => setQuickTab(tab.id)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
+                          quickTab === tab.id ? 'bg-[#0094D9] text-white' : 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <input
+                    type="text"
+                    value={searchText}
+                    onChange={(e) => setSearchText(e.target.value)}
+                    placeholder="Tìm khách hàng, tên dự án, số HĐ, PM..."
+                    className="text-xs border border-slate-300 rounded-lg px-3 py-1.5 w-full sm:w-72"
+                  />
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead className="bg-slate-50 text-slate-600">
+                      <tr>
+                        <th className="p-2.5 font-extrabold">Khách hàng</th>
+                        <th className="p-2.5 font-extrabold">Tên dự án / Số HĐ</th>
+                        <th className="p-2.5 font-extrabold">ĐV chủ trì / Master PM</th>
+                        <th className="p-2.5 font-extrabold">ĐV thực hiện</th>
+                        <th className="p-2.5 font-extrabold text-right">DT Đã ghi nhận</th>
+                        <th className="p-2.5 font-extrabold text-right">Chi mua sắm</th>
+                        <th className="p-2.5 font-extrabold text-right">Chênh lệch Thu-Chi</th>
+                        <th className="p-2.5 font-extrabold">Quyết toán</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {pagedItems.map(it => (
+                        <tr key={it.id} onClick={() => setSelectedRow(it)} className="hover:bg-sky-50/50 cursor-pointer">
+                          <td className="p-2.5 font-bold text-slate-800">{it.khachHang}</td>
+                          <td className="p-2.5">
+                            <div className="font-bold text-[#003B7A]">{it.tenDuAn}</div>
+                            <div className="text-[11px] text-slate-400">HĐ: {it.soHopDong}</div>
+                          </td>
+                          <td className="p-2.5">
+                            <div>ĐVCT: <span className="font-semibold">{it.donViChuTri}</span></div>
+                            <div className="text-[11px] text-slate-500">PM: {it.masterPm}</div>
+                          </td>
+                          <td className="p-2.5 max-w-[220px] truncate" title={it.donViThucHien}>{it.donViThucHien}</td>
+                          <td className="p-2.5 text-right font-semibold">{fmtNum(it.dthuDaGhiNhan)}</td>
+                          <td className="p-2.5 text-right">{fmtNum(it.cfMuaSam)}</td>
+                          <td className={`p-2.5 text-right font-extrabold ${it.chenhLechThuChi >= 0 ? 'text-[#00B050]' : 'text-[#D83A3A]'}`}>
+                            {fmtNum(it.chenhLechThuChi)}
+                          </td>
+                          <td className="p-2.5">
+                            <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                              it.trangThaiQuyetToan === 'Đã quyết toán' || it.trangThaiQuyetToan === 'Đã thanh lý'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : it.trangThaiQuyetToan === 'Đang quyết toán'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-slate-100 text-slate-700'
+                            }`}>
+                              {it.trangThaiQuyetToan}
+                            </span>
+                            {it.isChamTienDo && (
+                              <span className="ml-1 px-1.5 py-0.5 rounded bg-red-100 text-[#D83A3A] text-[10px] font-extrabold">
+                                Trễ hạn
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                      {pagedItems.length === 0 && (
+                        <tr>
+                          <td colSpan="8" className="p-6 text-center text-slate-400 font-semibold">
+                            Không có bản ghi phù hợp với bộ lọc hiện tại.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="flex items-center justify-between pt-2 text-xs text-slate-500">
+                  <div>Hiển thị {pagedItems.length} / {filteredItems.length} dự án (Trang {page}/{totalPages})</div>
+                  <div className="flex gap-2">
+                    <button disabled={page <= 1} onClick={() => setPage(p => Math.max(1, p - 1))} className="px-3 py-1 rounded border border-slate-300 disabled:opacity-40 font-bold">
+                      Trước
+                    </button>
+                    <button disabled={page >= totalPages} onClick={() => setPage(p => Math.min(totalPages, p + 1))} className="px-3 py-1 rounded border border-slate-300 disabled:opacity-40 font-bold">
+                      Sau
+                    </button>
+                  </div>
+                </div>
+              </section>
+            </main>
+
+            {/* 4. FOOTER */}
+            <footer className="bg-white border-t border-slate-200 px-6 py-3 text-[11px] text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-2">
+              <div>© 2026 VNPT-IT | Ban KDGP - TTĐHKD • Hệ thống Điều hành SXKD & Quản trị Dữ liệu (Fullstack Sheets → GitHub)</div>
+              <div>Đồng bộ dữ liệu: {updatedAt || 'Chưa đồng bộ'}</div>
+            </footer>
+          </div>
+
+          {/* Modal chi tiết dự án */}
+          {selectedRow && (
+            <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+              <div className="bg-white rounded-2xl border border-slate-200 max-w-2xl w-full p-6 shadow-xl space-y-4">
+                <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                  <div>
+                    <div className="text-[11px] font-bold text-[#0094D9]">{selectedRow.khachHang}</div>
+                    <h3 className="text-base font-extrabold text-[#003B7A]">{selectedRow.tenDuAn}</h3>
+                    <div className="text-xs text-slate-500">Số HĐ: {selectedRow.soHopDong} • Trạng thái gốc: {selectedRow.trangThaiGoc}</div>
+                  </div>
+                  <button onClick={() => setSelectedRow(null)} className="text-slate-400 hover:text-slate-700">
+                    <i className="fa-solid fa-xmark text-lg"></i>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="bg-slate-50 p-3 rounded-lg">
+                    <div className="text-slate-400 font-semibold">Đơn vị chủ trì</div>
+                    <div className="font-extrabold text-slate-800 mt-0.5">{selectedRow.donViChuTri}</div>
+                  </div>
+                  <div className="bg-slate-50 p-3 rounded-lg">
+                    <div className="text-slate-400 font-semibold">Master PM</div>
+                    <div className="font-extrabold text-slate-800 mt-0.5">{selectedRow.masterPm}</div>
+                  </div>
+                  <div className="bg-slate-50 p-3 rounded-lg">
+                    <div className="text-slate-400 font-semibold">Quyết toán</div>
+                    <div className="font-extrabold text-[#003B7A] mt-0.5">{selectedRow.trangThaiQuyetToan}</div>
+                  </div>
+                  <div className="bg-slate-50 p-3 rounded-lg">
+                    <div className="text-slate-400 font-semibold">DT Đã ghi nhận</div>
+                    <div className="font-extrabold text-slate-800 mt-0.5">{fmtTr(selectedRow.dthuDaGhiNhan)}</div>
+                  </div>
+                  <div className="bg-slate-50 p-3 rounded-lg">
+                    <div className="text-slate-400 font-semibold">Chi mua sắm / Thuê ngoài</div>
+                    <div className="font-extrabold text-slate-800 mt-0.5">{fmtTr(selectedRow.cfMuaSam)}</div>
+                  </div>
+                  <div className="bg-slate-50 p-3 rounded-lg">
+                    <div className="text-slate-400 font-semibold">Chênh lệch Thu – Chi</div>
+                    <div className={`font-extrabold mt-0.5 ${selectedRow.chenhLechThuChi >= 0 ? 'text-[#00B050]' : 'text-[#D83A3A]'}`}>
+                      {fmtTr(selectedRow.chenhLechThuChi)}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="text-xs bg-sky-50/60 border border-sky-100 rounded-lg p-3">
+                  <span className="font-bold text-[#003B7A]">Đơn vị thực hiện: </span>
+                  <span>{selectedRow.donViThucHien}</span>
+                </div>
+
+                <div className="flex justify-end">
+                  <button onClick={() => setSelectedRow(null)} className="px-4 py-2 rounded-lg bg-[#003B7A] text-white text-xs font-bold">
+                    Đóng
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
+    );
+  </script>
+</body>
+</html>
