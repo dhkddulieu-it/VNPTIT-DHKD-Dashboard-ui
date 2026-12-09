@@ -777,7 +777,13 @@
                       · VNPT: <b>{fmtNum(kpis.tongGiaTriVnpt)}</b> <br />· LD: <b>{fmtNum(kpis.tongGiaTriLienDanh)}</b>
                     </div>
                   </div>
-
+                  <div className={`kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 ${achColor}`}>
+                    <div className="text-[11px] font-bold text-slate-500 uppercase">TỔNG DT VNPT</div>
+                    <div className="mt-1.5 flex items-baseline gap-1">
+                      <span className="text-2xl font-extrabold text-slate-800">{fmtTr(kpis.tongDaGhiNhan)}</span>
+                    </div>
+                    <div className="text-[11px] font-bold text-slate-600 mt-1">Đạt {kpis.tyLeDat2026.toFixed(1)}% KH 2026</div>
+                  </div>
                   <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#0094D9]">
                     <div className="text-[11px] font-bold text-slate-500 uppercase">Tổng DT đã ghi nhận</div>
                     <div className="mt-1.5 flex items-baseline gap-1">
