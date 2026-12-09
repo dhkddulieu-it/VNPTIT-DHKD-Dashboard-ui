@@ -443,11 +443,11 @@
 
       useEffect(() => { setPage(1); }, [fDvkd, fKhachHang, fDonViChuTri, fMasterPm, fQuyetToan, quickTab, searchText]);
 
+      
       const kpis = useMemo(() => {
         let tongGiaTriHd = 0;
         let tongGiaTriVnpt = 0;
         let tongGiaTriLienDanh = 0;
-        let tongDthu2026 = 0;
         let tongDaGhiNhan = 0;
         let tongChiMuaSam = 0;
         let tongChiNoiBo = 0;
@@ -460,30 +460,45 @@
           const vnptVal = Number(it.giatriVnpt || 0);
           const ldVal = Number(it.giatriLienDanh || 0);
           const hdVal = Number(it.giatriHd || (vnptVal + ldVal));
+          const dt2025 = Number(it.dthu2025 || 0);
+          const dt2026 = Number(it.dthu2026 || 0);
+          const dtGhiNhan = dt2025 + dt2026; // = dthu_2025 + dthu_phanbo_2026
+          const chiPhiVal = Number(it.tongChiPhi || 0);
 
           tongGiaTriHd += hdVal;
           tongGiaTriVnpt += vnptVal;
           tongGiaTriLienDanh += ldVal;
-          tongDthu2026 += Number(it.dthu2026 || 0);
-          tongDaGhiNhan += Number(it.dthuDaGhiNhan || 0);
+          tongDaGhiNhan += dtGhiNhan;
           tongChiMuaSam += Number(it.cfMuaSam || 0);
           tongChiNoiBo += Number(it.cfNoibo || 0);
-          tongChiPhi += Number(it.tongChiPhi || 0);
-          tongChenhLech += Number(it.chenhLechThuChi || 0);
+          tongChiPhi += chiPhiVal;
+          tongChenhLech += (vnptVal - chiPhiVal);
+
           if (it.isChamTienDo) {
             soDuAnCham += 1;
-            dthuDuAnCham += Number(it.dthu2026 || 0);
+            dthuDuAnCham += dt2026;
           }
         });
 
-        const tyLeDat2026 = tongDthu2026 > 0 ? (tongDaGhiNhan / tongDthu2026) * 100 : 0;
+        // Tỷ lệ đạt so với giatri_vnpt
+        const tyLeDatVnpt = tongGiaTriVnpt > 0 ? (tongDaGhiNhan / tongGiaTriVnpt) * 100 : 0;
+
         return {
-          tongGiaTriHd, tongGiaTriVnpt, tongGiaTriLienDanh,
-          tongDthu2026, tongDaGhiNhan, tyLeDat2026,
-          tongChiMuaSam, tongChiPhi, tongChenhLech,
-          soDuAnCham, dthuDuAnCham
+          tongGiaTriHd,
+          tongGiaTriVnpt,
+          tongGiaTriLienDanh,
+          tongDaGhiNhan,
+          tyLeDatVnpt,
+          tongChiMuaSam,
+          tongChiNoiBo,
+          tongChiPhi,
+          tongChenhLech,
+          soDuAnCham,
+          dthuDuAnCham
         };
       }, [filteredItems]);
+
+      
 
       const stageCounts = useMemo(() => {
         const stages = ['Chưa quyết toán', 'Đang quyết toán', 'Đã quyết toán', 'Đã thanh lý', 'Chưa gán'];
@@ -597,8 +612,8 @@
       }
 
       const achColor =
-        kpis.tyLeDat2026 >= 80 ? 'border-l-[#00B050]' :
-        kpis.tyLeDat2026 >= 50 ? 'border-l-[#FFC000]' :
+        kpis.tyLeDatVnpt >= 80 ? 'border-l-[#00B050]' :
+        kpis.tyLeDatVnpt >= 50 ? 'border-l-[#FFC000]' :
         'border-l-[#D83A3A]';
 
       return (
@@ -766,7 +781,7 @@
                   </div>
                 )}
 
-                {/* TẦNG 1: 5 THẺ KPI CỐT LÕI (CANH ĐỀU 5 CỘT) */}
+                {/* TẦNG 1: 5 THẺ KPI CỐT LÕI */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
                   {/* KPI 1: Tổng Giá trị Hợp đồng */}
                   <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#003B7A]">
@@ -781,18 +796,18 @@
                       VNPT: <b>{fmtNum(kpis.tongGiaTriVnpt)}</b> · LD: <b>{fmtNum(kpis.tongGiaTriLienDanh)}</b>
                     </div>
                   </div>
-
-                  {/* KPI 2: Tổng DT đã ghi nhận / Đạt KH */}
+                
+                  {/* KPI 2: Tổng DT Đã ghi nhận (= dthu_2025 + dthu_phanbo_2026) & Tỷ lệ đạt so với giatri_vnpt */}
                   <div className={`kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 ${achColor}`}>
                     <div className="text-[11px] font-bold text-slate-500 uppercase">Tổng DT Đã ghi nhận</div>
                     <div className="mt-1.5 flex items-baseline gap-1">
                       <span className="text-2xl font-extrabold text-slate-800">{fmtTr(kpis.tongDaGhiNhan)}</span>
                     </div>
                     <div className="text-[11px] font-bold text-slate-600 mt-1">
-                      Đạt {kpis.tyLeDat2026.toFixed(1)}% KH 2026 ({filteredItems.length} HĐ)
+                      Đạt {kpis.tyLeDatVnpt.toFixed(1)}% giá trị VNPT ({filteredItems.length} HĐ)
                     </div>
                   </div>
-
+                
                   {/* KPI 3: Tổng Chi phí (Mua ngoài + Nội bộ) */}
                   <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#FFC000]">
                     <div className="text-[11px] font-bold text-slate-500 uppercase">Tổng Chi phí</div>
@@ -806,7 +821,7 @@
                       Mua ngoài: <b>{fmtNum(kpis.tongChiMuaSam)}</b> · Nội bộ: <b>{fmtNum(kpis.tongChiNoiBo)}</b>
                     </div>
                   </div>
-
+                
                   {/* KPI 4: Chênh lệch Thu – Chi (giatri_vnpt - tong_chiphi) */}
                   <div className={`kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 ${kpis.tongChenhLech >= 0 ? 'border-l-[#00B050]' : 'border-l-[#D83A3A]'}`}>
                     <div className="text-[11px] font-bold text-slate-500 uppercase">Chênh lệch Thu – Chi</div>
@@ -815,7 +830,7 @@
                     </div>
                     <div className="text-[11px] text-slate-500 mt-1">giatri_vnpt trừ tong_chiphi</div>
                   </div>
-
+                
                   {/* KPI 5: Rủi ro Chậm tiến độ */}
                   <div
                     onClick={() => setQuickTab(quickTab === 'DELAY' ? 'ALL' : 'DELAY')}
