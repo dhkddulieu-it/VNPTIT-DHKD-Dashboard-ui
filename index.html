@@ -1019,7 +1019,7 @@
       }, [ttpRows]);
 
       const navItems = [
-        { id: 'p1', label: 'Tổng quan SXKD', icon: 'fa-chart-line', href: 'index.html' },
+        { id: 'p1', label: 'Tổng quan SXKD', icon: 'fa-chart-line', href: 'index.html', active: true },
         { id: 'p2', label: 'Khung pháp lý CĐS', icon: 'fa-landmark', href: 'phaply.html' },
         { id: 'p3', label: 'Cơ hội kinh doanh', icon: 'fa-funnel-dollar', href: 'chkd.html' },
         { id: 'p4', label: 'Quản lý POC', icon: 'fa-flask', href: 'poc.html' },
@@ -1027,7 +1027,7 @@
         { id: 'p6', label: 'Hợp đồng', icon: 'fa-file-contract', href: 'hopdong.html' },
         { id: 'p7', label: 'Triển khai', icon: 'fa-gears', href: 'po.html' },
         { id: 'p8', label: 'Danh mục', icon: 'fa-database', href: 'danhmuc.html' },
-        { id: 'p6b', label: 'Hợp đồng IT', icon: 'fa-file-signature', href: 'hopdong_it.html', active: true }
+        { id: 'p6b', label: 'Hợp đồng IT', icon: 'fa-file-signature', href: 'hopdong_it.html' }
       ];
 
       if (!user || !token) return <LoginModal onLogin={handleLogin} loading={loading} errorMsg={authError} />;
