@@ -449,15 +449,6 @@
         setPage(1);
       };
 
-      const uniqueCustomerCount = useMemo(() => {
-        const set = new Set();
-        filteredItems.forEach(it => {
-          const kh = String(it.khachHang || '').trim();
-          if (kh && kh !== 'Chưa gán') set.add(kh);
-        });
-        return set.size;
-      }, [filteredItems]);
-
       const filteredItems = useMemo(() => {
         const q = searchText.trim().toLowerCase();
         return normalizedItems.filter(it => {
@@ -489,6 +480,15 @@
         });
       }, [normalizedItems, fDvkd, fKhachHang, fDonViChuTri, fMasterPm, fQuyetToan, quickTab, searchText]);
 
+      const uniqueCustomerCount = useMemo(() => {
+        const set = new Set();
+        filteredItems.forEach(it => {
+          const kh = String(it.khachHang || '').trim();
+          if (kh && kh !== 'Chưa gán') set.add(kh);
+        });
+        return set.size;
+      }, [filteredItems]);
+      
       useEffect(() => { setPage(1); }, [fDvkd, fKhachHang, fDonViChuTri, fMasterPm, fQuyetToan, quickTab, searchText]);
 
       const kpis = useMemo(() => {
