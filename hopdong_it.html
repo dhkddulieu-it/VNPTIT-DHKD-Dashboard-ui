@@ -766,32 +766,34 @@
                   </div>
                 )}
 
-                {/* TẦNG 1: 6 THẺ KPI CỐT LÕI */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
+                {/* TẦNG 1: 5 THẺ KPI CỐT LÕI (CANH ĐỀU 5 CỘT) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+                  {/* KPI 1: Tổng Giá trị Hợp đồng */}
                   <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#003B7A]">
                     <div className="text-[11px] font-bold text-slate-500 uppercase">Tổng Giá trị Hợp đồng</div>
                     <div className="mt-1.5 flex items-baseline gap-1">
                       <span className="text-2xl font-extrabold text-[#003B7A]">{fmtTr(kpis.tongGiaTriHd)}</span>
                     </div>
-                    <div className="text-[11px] text-slate-500 mt-1 truncate" title={`VNPT: ${fmtTr(kpis.tongGiaTriVnpt)} • Liên danh: ${fmtTr(kpis.tongGiaTriLienDanh)}`}>
-                      · VNPT: <b>{fmtNum(kpis.tongGiaTriVnpt)}</b> <br />· LD: <b>{fmtNum(kpis.tongGiaTriLienDanh)}</b>
+                    <div
+                      className="text-[11px] text-slate-500 mt-1 truncate"
+                      title={`VNPT: ${fmtTr(kpis.tongGiaTriVnpt)} • Liên danh: ${fmtTr(kpis.tongGiaTriLienDanh)}`}
+                    >
+                      VNPT: <b>{fmtNum(kpis.tongGiaTriVnpt)}</b> · LD: <b>{fmtNum(kpis.tongGiaTriLienDanh)}</b>
                     </div>
                   </div>
+
+                  {/* KPI 2: Tổng DT đã ghi nhận / Đạt KH */}
                   <div className={`kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 ${achColor}`}>
-                    <div className="text-[11px] font-bold text-slate-500 uppercase">TỔNG DT VNPT</div>
+                    <div className="text-[11px] font-bold text-slate-500 uppercase">Tổng DT Đã ghi nhận</div>
                     <div className="mt-1.5 flex items-baseline gap-1">
                       <span className="text-2xl font-extrabold text-slate-800">{fmtTr(kpis.tongDaGhiNhan)}</span>
                     </div>
-                    <div className="text-[11px] font-bold text-slate-600 mt-1">Đạt {kpis.tyLeDat2026.toFixed(1)}% KH 2026</div>
-                  </div>
-                  <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#0094D9]">
-                    <div className="text-[11px] font-bold text-slate-500 uppercase">Tổng DT đã ghi nhận</div>
-                    <div className="mt-1.5 flex items-baseline gap-1">
-                      <span className="text-2xl font-extrabold text-[#0094D9]">{fmtTr(kpis.tongDthu2026)}</span>
+                    <div className="text-[11px] font-bold text-slate-600 mt-1">
+                      Đạt {kpis.tyLeDat2026.toFixed(1)}% KH 2026 ({filteredItems.length} HĐ)
                     </div>
-                    <div className="text-[11px] text-slate-500 mt-1">{filteredItems.length} dự án/hợp đồng</div>
                   </div>
 
+                  {/* KPI 3: Tổng Chi phí (Mua ngoài + Nội bộ) */}
                   <div className="kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#FFC000]">
                     <div className="text-[11px] font-bold text-slate-500 uppercase">Tổng Chi phí</div>
                     <div className="mt-1.5 flex items-baseline gap-1">
@@ -799,20 +801,22 @@
                     </div>
                     <div
                       className="text-[11px] text-slate-500 mt-1 truncate"
-                      title={`Chi phí mua ngoài: ${fmtTr(kpis.tongChiMuaSam)} • Chi phí nội bộ: ${fmtTr(kpis.tongChiNoiBo)}`}
+                      title={`Mua ngoài: ${fmtTr(kpis.tongChiMuaSam)} • Nội bộ: ${fmtTr(kpis.tongChiNoiBo)}`}
                     >
-                      · Mua ngoài: <b>{fmtNum(kpis.tongChiMuaSam)} tr</b> <br />· Nội bộ: <b>{fmtNum(kpis.tongChiNoiBo)} tr</b>
+                      Mua ngoài: <b>{fmtNum(kpis.tongChiMuaSam)}</b> · Nội bộ: <b>{fmtNum(kpis.tongChiNoiBo)}</b>
                     </div>
                   </div>
 
+                  {/* KPI 4: Chênh lệch Thu – Chi (giatri_vnpt - tong_chiphi) */}
                   <div className={`kpi-card bg-white rounded-xl border border-slate-200 p-4 border-l-4 ${kpis.tongChenhLech >= 0 ? 'border-l-[#00B050]' : 'border-l-[#D83A3A]'}`}>
                     <div className="text-[11px] font-bold text-slate-500 uppercase">Chênh lệch Thu – Chi</div>
                     <div className={`mt-1.5 flex items-baseline gap-1 ${kpis.tongChenhLech >= 0 ? 'text-[#00B050]' : 'text-[#D83A3A]'}`}>
                       <span className="text-2xl font-extrabold">{fmtTr(kpis.tongChenhLech)}</span>
                     </div>
-                    <div className="text-[11px] text-slate-500 mt-1">giatri_it trừ tong_chiphi</div>
+                    <div className="text-[11px] text-slate-500 mt-1">giatri_vnpt trừ tong_chiphi</div>
                   </div>
 
+                  {/* KPI 5: Rủi ro Chậm tiến độ */}
                   <div
                     onClick={() => setQuickTab(quickTab === 'DELAY' ? 'ALL' : 'DELAY')}
                     className="kpi-card cursor-pointer bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-l-[#D83A3A]"
