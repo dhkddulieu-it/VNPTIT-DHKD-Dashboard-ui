@@ -1061,13 +1061,13 @@
                           <th className="py-2.5 px-3 font-bold whitespace-nowrap">DVKD</th>
                           <th className="py-2.5 px-3 font-bold">Khách hàng</th>
                           <th className="py-2.5 px-3 font-bold">Tên dự án / Số HĐ</th>
-                          <th className="py-2.5 px-3 font-bold min-w-[210px] whitespace-nowrap">ĐV chủ trì / Master PM</th>
+                          <th className="py-2.5 px-3 font-bold min-w-[180px]">ĐV chủ trì / Master PM</th>
                           <th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">Giá trị HĐ</th>
                           <th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">Giá trị VNPT</th>
                           <th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">DT Đã ghi nhận</th>
                           <th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">Chi mua sắm</th>
                           <th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">Chênh lệch Thu-Chi</th>
-                          <th className="py-2.5 px-3 font-bold min-w-[140px] whitespace-nowrap">Quyết toán</th>
+                          <th className="py-2.5 px-3 font-bold min-w-[155px] whitespace-nowrap">Quyết toán</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
@@ -1086,9 +1086,9 @@
                                 </div>
                               )}
                             </td>
-                            <td className="py-2.5 px-3 min-w-[210px]">
-                              <div className="whitespace-nowrap">ĐVCT: <span className="font-semibold">{it.donViChuTri}</span></div>
-                              <div className="text-[11px] text-slate-500 whitespace-nowrap">PM: {it.masterPm}</div>
+                            <td className="py-2.5 px-3 min-w-[180px]">
+                              <div className="py-2.5 px-3">ĐVCT: <span className="font-semibold">{it.donViChuTri}</span></div>
+                              <div className="text-[11px] text-slate-500 ">PM: {it.masterPm}</div>
                             </td>
                             <td className="py-2.5 px-3 text-right font-semibold whitespace-nowrap">{fmtNum(it.giatriHd)}</td>
                             <td className="py-2.5 px-3 text-right font-semibold text-[#003B7A] whitespace-nowrap">{fmtNum(it.giatriVnpt)}</td>
@@ -1097,20 +1097,33 @@
                             <td className={`py-2.5 px-3 text-right font-extrabold whitespace-nowrap ${it.chenhLechThuChi >= 0 ? 'text-[#00B050]' : 'text-[#D83A3A]'}`}>
                               {fmtNum(it.chenhLechThuChi)}
                             </td>
-                            <td className="py-2.5 px-3 min-w-[140px] whitespace-nowrap">
-                              <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${
-                                it.trangThaiQuyetToan === 'Đã quyết toán' || it.trangThaiQuyetToan === 'Đã thanh lý'
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : it.trangThaiQuyetToan === 'Đang quyết toán'
-                                  ? 'bg-amber-100 text-amber-800'
-                                  : 'bg-slate-100 text-slate-700'
-                              }`}>
-                                {it.trangThaiQuyetToan}
-                              </span>
-                              {it.isChamTienDo && (
-                                <span className="ml-1 inline-block px-1.5 py-0.5 rounded bg-red-100 text-[#D83A3A] text-[10px] font-extrabold whitespace-nowrap">
-                                  Trễ hạn
+                            <td className="py-2.5 px-3 min-w-[155px]">
+                              <div className="whitespace-nowrap">
+                                <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${
+                                  it.trangThaiQuyetToan === 'Đã quyết toán' || it.trangThaiQuyetToan === 'Đã thanh lý'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : it.trangThaiQuyetToan === 'Đang quyết toán'
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-slate-100 text-slate-700'
+                                }`}>
+                                  {it.trangThaiQuyetToan}
                                 </span>
+                              </div>
+                            
+                              {it.isChamTienDo && (
+                                <div className="mt-1 whitespace-nowrap">
+                                  <span className="inline-block px-1.5 py-0.5 rounded bg-red-100 text-[#D83A3A] text-[10px] font-extrabold whitespace-nowrap">
+                                    Trễ hạn
+                                  </span>
+                                </div>
+                              )}
+                            
+                              {it.chenhLechThuChi < 0 && (
+                                <div className="mt-1 whitespace-nowrap">
+                                  <span className="inline-block px-1.5 py-0.5 rounded bg-rose-100 text-[#D83A3A] text-[10px] font-extrabold whitespace-nowrap">
+                                    Thu - Chi âm
+                                  </span>
+                                </div>
                               )}
                             </td>
                           </tr>
