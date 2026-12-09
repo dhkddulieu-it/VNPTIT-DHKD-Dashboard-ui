@@ -380,7 +380,9 @@
       useEffect(() => { setPage(1); }, [fDvkd, fKhachHang, fDonViChuTri, fMasterPm, fQuyetToan, quickTab, searchText]);
 
       const kpis = useMemo(() => {
+        let tongGiaTriHd = 0;
         let tongGiaTriVnpt = 0;
+        let tongGiaTriLienDanh = 0;
         let tongDthu2026 = 0;
         let tongDaGhiNhan = 0;
         let tongChiMuaSam = 0;
@@ -390,7 +392,9 @@
         let dthuDuAnCham = 0;
 
         filteredItems.forEach(it => {
+          tongGiaTriHd += Number(it.giatriHd || (Number(it.giatriVnpt || 0) + Number(it.giatriLienDanh || 0)));
           tongGiaTriVnpt += it.giatriVnpt;
+          tongGiaTriLienDanh += Number(it.giatriLienDanh || 0);
           tongDthu2026 += it.dthu2026;
           tongDaGhiNhan += it.dthuDaGhiNhan;
           tongChiMuaSam += it.cfMuaSam;
@@ -404,7 +408,7 @@
 
         const tyLeDat2026 = tongDthu2026 > 0 ? (tongDaGhiNhan / tongDthu2026) * 100 : 0;
         return {
-          tongGiaTriVnpt, tongDthu2026, tongDaGhiNhan, tyLeDat2026,
+          tongGiaTriHd, tongGiaTriLienDanh, tongGiaTriVnpt, tongDthu2026, tongDaGhiNhan, tyLeDat2026,
           tongChiMuaSam, tongChiPhi, tongChenhLech, soDuAnCham, dthuDuAnCham
         };
       }, [filteredItems]);
@@ -660,11 +664,12 @@
               {/* Tầng 1: 6 Thẻ KPI cốt lõi */}
               <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
                 <div className="bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-[#003B7A]">
-                  <div className="text-[11px] font-bold text-slate-500">Tổng Giá trị HĐ VNPT</div>
-                  <div className="text-lg font-extrabold text-[#003B7A] mt-1">{fmtTr(kpis.tongGiaTriVnpt)}</div>
-                  <div className="text-[11px] text-slate-400 mt-1">{filteredItems.length} dự án/hợp đồng</div>
+                  <div className="text-[11px] font-bold text-slate-500">Tổng Giá trị Hợp đồng</div>
+                  <div className="text-lg font-extrabold text-[#003B7A] mt-1">{fmtTr(kpis.tongGiaTriHd)}</div>
+                  <div className="text-[11px] text-slate-500 mt-1 truncate" title={`Giá trị VNPT: ${fmtTr(kpis.tongGiaTriVnpt)} • Giá trị Liên danh: ${fmtTr(kpis.tongGiaTriLienDanh)}`}>
+                    VNPT: <strong className="text-slate-700">{fmtNum(kpis.tongGiaTriVnpt)}</strong> • Liên danh: <strong className="text-slate-700">{fmtNum(kpis.tongGiaTriLienDanh)}</strong>
+                  </div>
                 </div>
-
                 <div className="bg-white rounded-xl border border-slate-200 p-4 border-l-4 border-[#0094D9]">
                   <div className="text-[11px] font-bold text-slate-500">Kế hoạch DT 2026</div>
                   <div className="text-lg font-extrabold text-[#0094D9] mt-1">{fmtTr(kpis.tongDthu2026)}</div>
