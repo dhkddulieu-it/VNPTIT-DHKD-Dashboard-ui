@@ -77,7 +77,7 @@
 
     // Chuẩn hóa đơn vị liên danh (hỗ trợ nhiều kiểu đặt tên key từ GAS API)
     const extractJointVentureUnit = (it) => {
-      const raw = String(it.donviLiendanh || it.donvi_liendanh || it.donViLienDanh || '').trim();
+      const raw = String(it.donViLiendanh || it.donviLiendanh || it.donvi_liendanh || it.donViLienDanh || '').trim();
       if (!raw || raw === 'Chưa gán' || raw === '-') return '';
       return raw;
     };
