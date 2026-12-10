@@ -75,6 +75,13 @@
       return m ? m[1].trim() : '';
     };
 
+    // Chuẩn hóa đơn vị liên danh (hỗ trợ nhiều kiểu đặt tên key từ GAS API)
+    const extractJointVentureUnit = (it) => {
+      const raw = String(it.donviLiendanh || it.donvi_liendanh || it.donViLienDanh || '').trim();
+      if (!raw || raw === 'Chưa gán' || raw === '-') return '';
+      return raw;
+    };
+
     function VnptLogo({ size = "sm" }) {
       const imgCls = size === "lg" ? "h-12 w-auto" : "h-10 w-auto";
       return (
@@ -393,6 +400,7 @@
           const tongChiPhi = Number(it.tongChiPhi || 0);
           const chenhLechThuChi = vnptVal - tongChiPhi; // = giatri_vnpt - tong_chiphi
           const tenThauPhu = extractSubcontractor(it);
+          const donviLiendanh = extractJointVentureUnit(it);
 
           return {
             ...it,
@@ -406,7 +414,8 @@
             cfNoibo: Number(it.cfNoibo || 0),
             tongChiPhi,
             chenhLechThuChi,
-            tenThauPhu
+            tenThauPhu,
+            donviLiendanh
           };
         });
       }, [items]);
@@ -473,7 +482,7 @@
           }
 
           if (q) {
-            const hay = `${itemDvkd} ${it.khachHang} ${it.tenDuAn} ${it.soHopDong} ${it.tenThauPhu} ${it.donViChuTri} ${it.masterPm} ${it.donViThucHien} ${it.trangThaiQuyetToan}`.toLowerCase();
+            const hay = `${itemDvkd} ${it.khachHang} ${it.tenDuAn} ${it.soHopDong} ${it.donviLiendanh} ${it.tenThauPhu} ${it.donViChuTri} ${it.masterPm} ${it.donViThucHien} ${it.trangThaiQuyetToan}`.toLowerCase();
             if (!hay.includes(q)) return false;
           }
           return true;
@@ -1059,7 +1068,7 @@
                         type="text"
                         value={searchText}
                         onChange={(e) => setSearchText(e.target.value)}
-                        placeholder="Tìm DVKD, khách hàng, dự án, số HĐ, thầu phụ..."
+                        placeholder="Tìm DVKD, KH, dự án, HĐ, liên danh, thầu phụ..."
                         className="w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-[#0094D9]"
                       />
                     </div>
@@ -1093,6 +1102,11 @@
                             <td className="py-2.5 px-3">
                               <div className="font-bold text-[#003B7A]">{it.tenDuAn}</div>
                               <div className="text-[11px] text-slate-400">HĐ: {it.soHopDong}</div>
+                              {it.donviLiendanh && (
+                                <div className="text-[11px] text-sky-700 font-semibold mt-0.5">
+                                  Liên danh: {it.donviLiendanh}
+                                </div>
+                              )}
                               {it.tenThauPhu && (
                                 <div className="text-[11px] text-amber-700 font-semibold mt-0.5">
                                   Thầu phụ: {it.tenThauPhu}
@@ -1224,6 +1238,11 @@
                           <td className="py-2.5 px-3">
                             <div className="font-bold text-[#003B7A]">{it.tenDuAn}</div>
                             <div className="text-[11px] text-slate-400">HĐ: {it.soHopDong}</div>
+                            {it.donviLiendanh && (
+                              <div className="text-[11px] text-sky-700 font-semibold mt-0.5">
+                                Liên danh: {it.donviLiendanh}
+                              </div>
+                            )}
                             {it.tenThauPhu && (
                               <div className="text-[11px] text-amber-700 font-semibold mt-0.5">
                                 Thầu phụ: {it.tenThauPhu}
@@ -1268,6 +1287,9 @@
                     <div className="text-[11px] font-bold text-[#0094D9]">{selectedRow.khachHang} • DVKD: {selectedRow.dvkd || 'Chưa gán'}</div>
                     <h3 className="text-base font-extrabold text-[#003B7A]">{selectedRow.tenDuAn}</h3>
                     <div className="text-xs text-slate-500">Số HĐ: {selectedRow.soHopDong} • Trạng thái gốc: {selectedRow.trangThaiGoc}</div>
+                    {selectedRow.donviLiendanh && (
+                      <div className="text-xs text-sky-700 font-semibold mt-0.5">Đơn vị liên danh: {selectedRow.donviLiendanh}</div>
+                    )}
                   </div>
                   <button onClick={() => setSelectedRow(null)} className="text-slate-400 hover:text-slate-700">
                     <i className="fa-solid fa-xmark text-lg"></i>
