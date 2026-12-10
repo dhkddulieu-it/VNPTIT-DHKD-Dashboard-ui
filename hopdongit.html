@@ -54,9 +54,10 @@
     const STORAGE_KEY_TOKEN = "vnpt_dhkd_token_v1";
     const PAGE_SIZE = 50;
 
-    const fmtTr = (n) => Number(n || 0).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' tr';
-    const fmtNum = (n) => Number(n || 0).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
+    const fmtNum = (n) => Number(n || 0).toLocaleString('vi-VN', {minimumFractionDigits: 1, maximumFractionDigits: 1});
 
+    const fmtTr = (n) => Number(n || 0).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' tr';
+    
     // Kiểm tra quyền cấp CLO_L0
     const isCloL0 = (u) => {
       if (!u) return false;
@@ -1089,7 +1090,7 @@
                           <th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">Chi mua sắm</th>
                           <th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">Chi phí nội bộ</th>
                           <th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">CL Thu-Chi</th>
-                          <th className="py-2.5 px-3 font-bold min-w-[135px] whitespace-nowrap">Quyết toán</th>
+                          <th className="py-2.5 px-3 font-bold min-w-[125px] whitespace-nowrap">Quyết toán</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
@@ -1126,7 +1127,7 @@
                             <td className={`py-2.5 px-3 text-right font-extrabold whitespace-nowrap ${it.chenhLechThuChi >= 0 ? 'text-[#00B050]' : 'text-[#D83A3A]'}`}>
                               {fmtNum(it.chenhLechThuChi)}
                             </td>
-                            <td className="py-2.5 px-3 min-w-[135px]">
+                            <td className="py-2.5 px-3 min-w-[125px]">
                               <div className="whitespace-nowrap">
                                 <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${
                                   it.trangThaiQuyetToan === 'Đã quyết toán' || it.trangThaiQuyetToan === 'Đã thanh lý'
