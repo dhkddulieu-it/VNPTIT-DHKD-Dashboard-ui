@@ -166,7 +166,8 @@
       return "Xanh";
     }
 
-    function ChartBox({ id, title, subtitle, type, data, options }) {
+    // Hỗ trợ cuộn ngang khi biểu đồ có nhiều cột (đủ 34 địa bàn)
+    function ChartBox({ id, title, subtitle, type, data, options, minWidth }) {
       const canvasRef = useRef(null);
       const chartRef = useRef(null);
       useEffect(() => {
@@ -176,12 +177,16 @@
         return () => { if (chartRef.current) chartRef.current.destroy(); };
       }, [type, data, options]);
       return (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex flex-col">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex flex-col min-w-0">
           <div className="mb-3">
             <h3 className="text-sm font-bold text-[#003B7A] uppercase tracking-wide">{title}</h3>
             {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
           </div>
-          <div className="relative h-64 w-full"><canvas ref={canvasRef} id={id}></canvas></div>
+          <div className="w-full overflow-x-auto pb-1">
+            <div className="relative h-64" style={{ width: minWidth ? `${minWidth}px` : '100%', minWidth: '100%' }}>
+              <canvas ref={canvasRef} id={id}></canvas>
+            </div>
+          </div>
         </div>
       );
     }
@@ -380,7 +385,7 @@
           const res = await fetch(GAS_API_URL, {
             method: 'POST',
             body: JSON.stringify({
-              token: token, // Gửi Token xác thực thay cho Email
+              token: token,
               target: 'dauthau',
               record_id: selectedRow.so_tbmt,
               chidao_lanhdao: chiDaoInput
@@ -476,6 +481,7 @@
         };
       }, [filteredData]);
 
+      // Hiển thị đầy đủ tất cả địa bàn, sắp xếp giảm dần theo tổng giá gói thầu
       const chartTinhData = useMemo(() => {
         const map = {};
         filteredData.forEach(r => {
@@ -484,15 +490,31 @@
           map[t].total += r.gia_goi_thau;
           if (isWon(r)) map[t].won += (r.gia_trung_thau || r.gia_goi_thau);
         });
-        const top = Object.entries(map).sort((a, b) => b[1].total - a[1].total).slice(0, 8);
+        const allTinh = Object.entries(map).sort((a, b) => b[1].total - a[1].total);
         return {
-          labels: top.map(x => x[0]),
+          labels: allTinh.map(x => x[0]),
           datasets: [
-            { label: 'Tổng giá gói thầu (tr)', data: top.map(x => x[1].total), backgroundColor: '#003B7A', borderRadius: 4 },
-            { label: 'Giá trị Trúng thầu (tr)', data: top.map(x => x[1].won), backgroundColor: '#00B050', borderRadius: 4 }
+            { label: 'Tổng giá gói thầu (tr)', data: allTinh.map(x => x[1].total), backgroundColor: '#003B7A', borderRadius: 4 },
+            { label: 'Giá trị Trúng thầu (tr)', data: allTinh.map(x => x[1].won), backgroundColor: '#00B050', borderRadius: 4 }
           ]
         };
       }, [filteredData]);
+
+      const chartTinhOptions = useMemo(() => ({
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: {
+            ticks: {
+              autoSkip: false,
+              maxRotation: 45,
+              minRotation: 0,
+              font: { size: 10, weight: '700' }
+            }
+          },
+          y: { beginAtZero: true }
+        }
+      }), []);
 
       const navItems = [
         { id: 'p1', label: 'Tổng quan SXKD', icon: 'fa-chart-line', href: 'index.html' },
@@ -705,11 +727,12 @@
                   />
                   <ChartBox
                     id="chartTinh"
-                    title="Top 8 Địa bàn: Tổng giá Gói thầu vs Giá trị Trúng thầu (trVND)"
-                    subtitle="So sánh hiệu quả thắng thầu trên từng địa bàn"
+                    title={`Tổng giá Gói thầu vs Giá trị Trúng thầu theo Địa bàn (${chartTinhData.labels.length} địa bàn • trVND)`}
+                    subtitle="Hiển thị đầy đủ các địa bàn, sắp xếp giảm dần theo tổng giá gói thầu"
                     type="bar"
                     data={chartTinhData}
-                    options={{ responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }}
+                    minWidth={Math.max(520, chartTinhData.labels.length * 46)}
+                    options={chartTinhOptions}
                   />
                 </div>
 
