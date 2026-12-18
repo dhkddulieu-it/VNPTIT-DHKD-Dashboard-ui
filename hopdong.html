@@ -93,7 +93,24 @@
 
     const fmt = (n, dec = 0) => Number(n || 0).toLocaleString('vi-VN', { minimumFractionDigits: dec, maximumFractionDigits: dec });
     const getVnptVal = (h) => Math.max(0, Number(h.giatri_hd || 0) - Number(h.giatri_liendanh || 0));
-    const getHdStatus = (h) => String(h.trang_thai_hd || h.trang_thai || h.trangthai_hd || '').trim();
+
+    // Ưu tiên đọc trangthai_hientai từ dữ liệu GAS
+    const getHdStatus = (h) => String(h.trangthai_hientai || h.trang_thai_hd || h.trang_thai || h.trangthai_hd || '').trim();
+
+    // Tô màu badge trạng thái theo quy ước điều hành (Xanh / Vàng / Đỏ)
+    function getStatusBadgeClass(status) {
+      const s = String(status || '').toUpperCase();
+      if (s.includes('THANH LÝ') || s.includes('HOÀN THÀNH') || s.includes('CLOSED') || s.includes('ĐÃ KÝ')) {
+        return 'bg-emerald-50 text-[#00B050] border-emerald-200';
+      }
+      if (s.includes('HỦY') || s.includes('TRỄ') || s.includes('QUÁ HẠN') || s.includes('LOST') || s.includes('DỪNG')) {
+        return 'bg-red-50 text-[#D83A3A] border-red-200';
+      }
+      if (s.includes('ĐANG') || s.includes('CHỜ') || s.includes('OPEN') || s.includes('THỰC HIỆN')) {
+        return 'bg-amber-50 text-amber-700 border-amber-200';
+      }
+      return 'bg-slate-100 text-slate-600 border-slate-200';
+    }
 
     function daysUntilExpire(h) {
       if (!h.ngay_hethan) return null;
@@ -395,7 +412,8 @@
 
           if (search.trim()) {
             const q = search.toLowerCase();
-            const hay = `${h.ma_tinh} ${h.ma_hopdong} ${h.so_hopdong} ${h.ten_hopdong} ${h.ten_khachhang} ${h.ten_spdv} ${h.nhom_vuong_mac}`.toLowerCase();
+            // Bổ sung getHdStatus(h) để tìm kiếm theo trangthai_hientai
+            const hay = `${h.ma_tinh} ${h.ma_hopdong} ${h.so_hopdong} ${h.ten_hopdong} ${h.ten_khachhang} ${h.ten_spdv} ${h.nhom_vuong_mac} ${getHdStatus(h)}`.toLowerCase();
             if (!hay.includes(q)) return false;
           }
           return true;
@@ -714,7 +732,7 @@
                     <div className="relative w-full lg:w-72">
                       <i className="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
                       <input type="text" value={search} onChange={e => setSearch(e.target.value)}
-                        placeholder="Tìm mã HĐ, số HĐ, tên dự án, SPDV..."
+                        placeholder="Tìm mã HĐ, số HĐ, tên dự án, SPDV, trạng thái..."
                         className="w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-[#0094D9]" />
                     </div>
                   </div>
@@ -725,7 +743,7 @@
                         <tr className="bg-slate-50 text-[#003B7A] uppercase text-[11px] border-b border-slate-200">
                           <th className="py-3 px-3 font-bold">Địa bàn / Mã HĐ</th>
                           <th className="py-3 px-3 font-bold">Tên Hợp đồng / SPDV / Loại</th>
-                          <th className="py-3 px-3 font-bold">Thời hạn &amp; Bàn giao</th>
+                          <th className="py-3 px-3 font-bold">Thời hạn &amp; Trạng thái</th>
                           <th className="py-3 px-3 font-bold text-right">GT VNPT / Đối soát</th>
                           <th className="py-3 px-3 font-bold text-right">Thực chi CPSX</th>
                           <th className="py-3 px-3 font-bold">Cảnh báo &amp; Chỉ đạo LĐ</th>
@@ -740,6 +758,7 @@
                           const poInfo = poByHdMap[h.ma_hopdong];
                           const dsVal = Number(h.dt_doi_soat || (poInfo ? poInfo.ds : 0));
                           const lvl = getAlertLevel(h);
+                          const statusTxt = getHdStatus(h);
                           return (
                             <tr key={h.ma_hopdong || idx} className="hover:bg-sky-50/40 transition">
                               <td className="py-3 px-3 align-top whitespace-nowrap">
@@ -755,11 +774,16 @@
                                   {Number(h.thoi_gian_cc) > 0 && <span className="px-1.5 py-0.5 bg-indigo-50 text-indigo-700 rounded text-[10px] font-bold">{h.thoi_gian_cc} tháng</span>}
                                 </div>
                               </td>
-                              <td className="py-3 px-3 align-top whitespace-nowrap">
-                                <div>Ký: <b>{h.ngay_kyhopdong || '—'}</b></div>
-                                <div>Hết hạn: <b>{h.ngay_hethan || '—'}</b></div>
+                              <td className="py-3 px-3 align-top max-w-[190px]">
+                                <div className="whitespace-nowrap">Ký: <b>{h.ngay_kyhopdong || '—'}</b></div>
+                                <div className="whitespace-nowrap">Hết hạn: <b>{h.ngay_hethan || '—'}</b></div>
+                                {statusTxt && (
+                                  <span className={`inline-block mt-1 px-1.5 py-0.5 rounded border text-[10px] font-bold leading-snug ${getStatusBadgeClass(statusTxt)}`}>
+                                    {statusTxt}
+                                  </span>
+                                )}
                                 {Number(h.songay_chamtiendo) > 0 && (
-                                  <span className="inline-block mt-1 px-1.5 py-0.5 bg-red-100 text-[#D83A3A] rounded text-[10px] font-bold">
+                                  <span className="inline-block mt-1 ml-1 px-1.5 py-0.5 bg-red-100 text-[#D83A3A] rounded text-[10px] font-bold whitespace-nowrap">
                                     Trễ {h.songay_chamtiendo} ngày
                                   </span>
                                 )}
@@ -819,10 +843,11 @@
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
                     <div><span className="text-slate-400">GT Tổng / Liên danh / VNPT:</span><b className="block text-[#003B7A]">{fmt(selectedHD.giatri_hd, 1)} / {fmt(selectedHD.giatri_liendanh, 1)} / {fmt(getVnptVal(selectedHD), 1)} tr</b></div>
                     <div><span className="text-slate-400">Loại HĐ / Thời gian CC:</span><b className="block">{selectedHD.loai_hd || '—'} ({selectedHD.thoi_gian_cc || 0} tháng)</b></div>
+                    <div><span className="text-slate-400">Trạng thái hiện tại:</span><b className="block text-[#003B7A]">{getHdStatus(selectedHD) || '—'}</b></div>
                     <div><span className="text-slate-400">Bàn giao DK / TT:</span><b className="block">{selectedHD.ngaydukien_bangiao || '—'} / {selectedHD.ngaythucte_bangiao || '—'}</b></div>
                     <div><span className="text-slate-400">Thực chi NB / TP / TN:</span><b className="block">{fmt(selectedHD.thucchi_noibo)} / {fmt(selectedHD.thucchi_thauphu)} / {fmt(selectedHD.thucchi_thuengoai)} tr</b></div>
                     <div><span className="text-slate-400">Tổng thực chi / Dự toán:</span><b className="block text-[#D83A3A]">{fmt(selectedHD.thucchi_tong)} / {fmt(selectedHD.dutoan_CPSX)} tr</b></div>
-                    <div><span className="text-slate-400">PM / CLO PIC:</span><b className="block">{selectedHD.pm_du_an || 'Chưa giao PM'} • {selectedHD.clo_pic || '—'}</b></div>
+                    <div className="col-span-2 sm:col-span-3"><span className="text-slate-400">PM / CLO PIC:</span><b className="ml-1">{selectedHD.pm_du_an || 'Chưa giao PM'} • {selectedHD.clo_pic || '—'}</b></div>
                   </div>
 
                   <div>
