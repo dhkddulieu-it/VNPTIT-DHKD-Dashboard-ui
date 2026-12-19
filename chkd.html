@@ -45,7 +45,7 @@
     // ================== CẤU HÌNH KẾT NỐI ==================
     const GAS_API_URL = "https://script.google.com/macros/s/AKfycby6E6r6KhZ54J6by2s1PF8MqtOSJu74GcyqO4GsFnSwWd-GmDScZFrS5Brq0IwXlO1N/exec";
     const STORAGE_KEY_USER = "vnpt_dhkd_user_v1";
-    const STORAGE_KEY_TOKEN = "vnpt_dhkd_token_v1"; // Khóa Token dùng chung toàn hệ thống
+    const STORAGE_KEY_TOKEN = "vnpt_dhkd_token_v1";
     const STORAGE_KEY_CHKD_CACHE = "vnpt_dhkd_chkd_cache_v1";
     const PAGE_SIZE = 50;
 
@@ -98,6 +98,7 @@
 
     // ================== HELPER ĐỊNH DẠNG, TIẾN TRÌNH & CẢNH BÁO ==================
     const fmt = (n, dec = 0) => Number(n || 0).toLocaleString('vi-VN', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    const normKey = (v) => String(v || '').trim().toUpperCase();
 
     const isLostStage = (name) => /\blost\b/i.test(String(name || '').trim());
     const getStageOrder = (name) => {
@@ -156,7 +157,6 @@
 
       const result = [];
       grouped.forEach(items => {
-        // Sắp xếp tăng dần theo ngay_vao_buoc; trùng ngày giữ thứ tự dòng gốc
         items.sort((a, b) => {
           if (a._inMs === null && b._inMs === null) return a._origIdx - b._origIdx;
           if (a._inMs === null) return 1;
@@ -473,6 +473,11 @@
       const [pipelineStages, setPipelineStages] = useState(() => (cachedInit && Array.isArray(cachedInit.pipelineStages)) ? cachedInit.pipelineStages : []);
       const [deals, setDeals] = useState(() => (cachedInit && Array.isArray(cachedInit.deals)) ? cachedInit.deals : []);
       const [history, setHistory] = useState(() => (cachedInit && Array.isArray(cachedInit.history)) ? cachedInit.history : []);
+      // 4 state liên kết hồ sơ
+      const [phapLyList, setPhapLyList] = useState(() => (cachedInit && Array.isArray(cachedInit.phapLyList)) ? cachedInit.phapLyList : []);
+      const [dauThauList, setDauThauList] = useState(() => (cachedInit && Array.isArray(cachedInit.dauThauList)) ? cachedInit.dauThauList : []);
+      const [hopDongList, setHopDongList] = useState(() => (cachedInit && Array.isArray(cachedInit.hopDongList)) ? cachedInit.hopDongList : []);
+      const [poList, setPoList] = useState(() => (cachedInit && Array.isArray(cachedInit.poList)) ? cachedInit.poList : []);
       const [updatedAt, setUpdatedAt] = useState(() => cachedInit ? (cachedInit.updatedAt || "") : "");
       const [loading, setLoading] = useState(false);
       const [authError, setAuthError] = useState("");
@@ -500,7 +505,7 @@
 
       const canEditChiDao = ['ADMIN', 'L0', 'L1'].includes(String(user?.role || '').toUpperCase());
 
-      // Chuẩn hóa lịch sử chuyển bước: tính ngay_out_buoc = ngay_vao_buoc gần nhất của bước tiếp theo
+      // Chuẩn hóa lịch sử chuyển bước
       const enrichedHistory = useMemo(() => enrichPipelineHistory(history), [history]);
 
       // 1. Đăng nhập bằng Email + PIN -> Nhận Token
@@ -556,16 +561,30 @@
           const nextStages = Array.isArray(json.pipelineStages) ? json.pipelineStages : [];
           const nextDeals = Array.isArray(json.deals) ? json.deals : [];
           const nextHistory = Array.isArray(json.history) ? json.history : [];
+          const nextPhapLy = Array.isArray(json.phapLyList) ? json.phapLyList : [];
+          const nextDauThau = Array.isArray(json.dauThauList) ? json.dauThauList : [];
+          const nextHopDong = Array.isArray(json.hopDongList) ? json.hopDongList : [];
+          const nextPo = Array.isArray(json.poList) ? json.poList : [];
           const nextUpd = json.updatedAt || '';
+
           setPipelineStages(nextStages);
           setDeals(nextDeals);
           setHistory(nextHistory);
+          setPhapLyList(nextPhapLy);
+          setDauThauList(nextDauThau);
+          setHopDongList(nextHopDong);
+          setPoList(nextPo);
           setUpdatedAt(nextUpd);
+
           try {
             localStorage.setItem(cacheKey, JSON.stringify({
               pipelineStages: nextStages,
               deals: nextDeals,
               history: nextHistory,
+              phapLyList: nextPhapLy,
+              dauThauList: nextDauThau,
+              hopDongList: nextHopDong,
+              poList: nextPo,
               updatedAt: nextUpd
             }));
           } catch (e) {}
@@ -588,6 +607,10 @@
         setPipelineStages([]);
         setDeals([]);
         setHistory([]);
+        setPhapLyList([]);
+        setDauThauList([]);
+        setHopDongList([]);
+        setPoList([]);
       };
 
       useEffect(() => {
@@ -617,7 +640,7 @@
           const res = await fetch(GAS_API_URL, {
             method: 'POST',
             body: JSON.stringify({
-              token: token, // Gửi Token xác thực thay cho Email
+              token: token,
               target: 'chkd',
               record_id: selectedDeal.ma_chkd,
               chidao_lanhdao: chiDaoInput
@@ -637,6 +660,10 @@
               pipelineStages,
               deals: nextDeals,
               history,
+              phapLyList,
+              dauThauList,
+              hopDongList,
+              poList,
               updatedAt
             }));
           } catch (e) {}
@@ -820,6 +847,36 @@
         const targetCode = String(selectedDeal.ma_chkd || '').trim().toUpperCase();
         return enrichedHistory.filter(h => String(h.ma_chkd || '').trim().toUpperCase() === targetCode);
       }, [selectedDeal, enrichedHistory]);
+
+      // CHUỖI LIÊN KẾT HỒ SƠ (01_PHAPLY_NVU → 06_QUANLY_DAUTHAU → 07_QUANLY_HOPDONG → 08_PO_NOIBO)
+      const linkedRecords = useMemo(() => {
+        if (!selectedDeal) return { phapLy: [], dauThau: [], hopDong: [], po: [] };
+        const dealKey = normKey(selectedDeal.ma_chkd);
+        const nvuKey = normKey(selectedDeal.nhiemvu_ID || selectedDeal.nhiemvu_id || selectedDeal.ma_nhiemvu || selectedDeal.ma_phaply_nvu);
+
+        // 1. Pháp lý / Nhiệm vụ (01_PHAPLY_NVU)
+        const phapLy = phapLyList.filter(p => {
+          const pNvu = normKey(p.nhiemvu_id || p.nhiemvu_ID || p.ma_nhiemvu || p.ma_phaply_nvu);
+          const pChkd = normKey(p.ma_chkd);
+          return (nvuKey && pNvu === nvuKey) || (dealKey && pChkd === dealKey);
+        });
+
+        // 2. Đấu thầu (06_QUANLY_DAUTHAU)
+        const dauThau = dauThauList.filter(dt => normKey(dt.ma_chkd) === dealKey);
+
+        // 3. Hợp đồng (07_QUANLY_HOPDONG)
+        const hopDong = hopDongList.filter(hd => normKey(hd.ma_chkd) === dealKey);
+        const hdKeys = new Set(hopDong.map(hd => normKey(hd.ma_hopdong)).filter(Boolean));
+
+        // 4. PO nội bộ (08_PO_NOIBO) — khớp theo ma_chkd HOẶC ma_hd / ma_hopdong
+        const po = poList.filter(item => {
+          const poChkd = normKey(item.ma_chkd);
+          const poHd = normKey(item.ma_hd || item.ma_hopdong);
+          return (dealKey && poChkd === dealKey) || (poHd && hdKeys.has(poHd));
+        });
+
+        return { phapLy, dauThau, hopDong, po };
+      }, [selectedDeal, phapLyList, dauThauList, hopDongList, poList]);
 
       const navItems = [
         { id: 'p1', label: 'Tổng quan SXKD', icon: 'fa-chart-line', href: 'index.html' },
@@ -1428,10 +1485,10 @@
             </div>
           </div>
 
-          {/* =============== MODAL CHI TIẾT DEAL + TIMELINE + CHỈ ĐẠO =============== */}
+          {/* =============== MODAL CHI TIẾT DEAL + LIÊN KẾT HỒ SƠ + TIMELINE + CHỈ ĐẠO =============== */}
           {selectedDeal && (
             <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-              <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden">
+              <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden">
                 <div className="bg-[#003B7A] text-white px-5 py-3.5 flex justify-between items-center">
                   <div>
                     <div className="text-[10px] uppercase text-sky-300">{selectedDeal.ma_tinh} • {selectedDeal.ma_chkd} • {selectedDeal.trang_thai}</div>
@@ -1448,6 +1505,156 @@
                     <div><span className="text-slate-400">Ngân sách / Dự báo:</span><b className="block text-[#003B7A]">{fmt(selectedDeal.ngansach_duan)} / {fmt(selectedDeal.doanhthu_dubao)} tr ({fmt(selectedDeal.tile_thang)}%)</b></div>
                     <div><span className="text-slate-400">CP Pre-sale / POC / Tổng CP:</span><b className="block">{fmt(selectedDeal.cp_presale_thuchien)} / {fmt(selectedDeal.cp_poc_thuchien)} / {fmt(selectedDeal.tong_cp)} tr</b></div>
                     <div><span className="text-slate-400">CLTC / Tỷ suất LN:</span><b className="block text-[#00B050]">{fmt(selectedDeal.cltc)} tr ({fmt(selectedDeal.tysuat_ln, 1)}%)</b></div>
+                  </div>
+
+                  {/* =============== KHỐI CHUỖI LIÊN KẾT HỒ SƠ =============== */}
+                  <div className="space-y-2.5">
+                    <div className="font-bold text-[#003B7A] uppercase text-[11px] flex items-center gap-1.5">
+                      <i className="fa-solid fa-diagram-project text-[#0094D9]"></i>
+                      Chuỗi liên kết hồ sơ (Pháp lý → Đấu thầu → Hợp đồng → PO)
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      {/* 1. Pháp lý / Nhiệm vụ (01_PHAPLY_NVU) */}
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="font-bold text-[#003B7A] text-[11px]">
+                            <i className="fa-solid fa-landmark mr-1 text-[#0094D9]"></i>01_PHAPLY_NVU
+                          </span>
+                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${linkedRecords.phapLy.length ? 'bg-emerald-100 text-[#00B050]' : 'bg-slate-200 text-slate-500'}`}>
+                            {linkedRecords.phapLy.length}
+                          </span>
+                        </div>
+                        {linkedRecords.phapLy.length === 0 ? (
+                          <div className="text-[11px] text-slate-400 italic">
+                            {selectedDeal.nhiemvu_ID || selectedDeal.nhiemvu_id
+                              ? `Mã gốc: ${selectedDeal.nhiemvu_ID || selectedDeal.nhiemvu_id} (chưa thấy bản ghi chi tiết)`
+                              : 'Chưa gắn mã nhiệm vụ pháp lý.'}
+                          </div>
+                        ) : (
+                          <div className="space-y-1.5">
+                            {linkedRecords.phapLy.map((p, i) => (
+                              <div key={i} className="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+                                <div className="font-bold text-slate-800">{p.nhiemvu_id || p.nhiemvu_ID || p.ma_nhiemvu || '—'}</div>
+                                <div className="text-[11px] text-slate-600 line-clamp-2">{p.ten_nhiemvu || p.noidung_nhiemvu || p.ten_duan || '—'}</div>
+                                {(p.so_vanban || p.kinhphi_dukien || p.kinh_phi_du_kien) && (
+                                  <div className="text-[10px] text-slate-500 mt-0.5">
+                                    {p.so_vanban ? `VB: ${p.so_vanban}` : ''}
+                                    {p.so_vanban && (p.kinhphi_dukien || p.kinh_phi_du_kien) ? ' • ' : ''}
+                                    {(p.kinhphi_dukien || p.kinh_phi_du_kien) ? `KP: ${fmt(p.kinhphi_dukien || p.kinh_phi_du_kien)} tr` : ''}
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 2. Đấu thầu (06_QUANLY_DAUTHAU) */}
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="font-bold text-[#003B7A] text-[11px]">
+                            <i className="fa-solid fa-gavel mr-1 text-[#0094D9]"></i>06_QUANLY_DAUTHAU
+                          </span>
+                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${linkedRecords.dauThau.length ? 'bg-emerald-100 text-[#00B050]' : 'bg-slate-200 text-slate-500'}`}>
+                            {linkedRecords.dauThau.length}
+                          </span>
+                        </div>
+                        {linkedRecords.dauThau.length === 0 ? (
+                          <div className="text-[11px] text-slate-400 italic">Chưa có gói thầu liên kết.</div>
+                        ) : (
+                          <div className="space-y-1.5">
+                            {linkedRecords.dauThau.map((dt, i) => (
+                              <div key={i} className="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-bold text-slate-800 truncate">{dt.ma_tbmt || dt.so_tbmt || dt.ma_goithau || 'Gói thầu'}</span>
+                                  {(dt.trangthai_dauthau || dt.trang_thai) && (
+                                    <span className="px-1.5 py-0.5 rounded bg-sky-50 text-[#0094D9] text-[10px] font-bold shrink-0">
+                                      {dt.trangthai_dauthau || dt.trang_thai}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-[11px] text-slate-600 line-clamp-1">{dt.ten_goithau || dt.ten_duan || '—'}</div>
+                                <div className="text-[10px] text-slate-500 mt-0.5">
+                                  Giá gói: <b>{fmt(dt.gia_goithau || dt.gia_goi_thau)} tr</b>
+                                  {dt.ketqua_dauthau ? ` • KQ: ${dt.ketqua_dauthau}` : ''}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 3. Hợp đồng (07_QUANLY_HOPDONG) */}
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="font-bold text-[#003B7A] text-[11px]">
+                            <i className="fa-solid fa-file-contract mr-1 text-[#0094D9]"></i>07_QUANLY_HOPDONG
+                          </span>
+                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${linkedRecords.hopDong.length ? 'bg-emerald-100 text-[#00B050]' : 'bg-slate-200 text-slate-500'}`}>
+                            {linkedRecords.hopDong.length}
+                          </span>
+                        </div>
+                        {linkedRecords.hopDong.length === 0 ? (
+                          <div className="text-[11px] text-slate-400 italic">Chưa có hợp đồng liên kết.</div>
+                        ) : (
+                          <div className="space-y-1.5">
+                            {linkedRecords.hopDong.map((hd, i) => (
+                              <div key={i} className="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-bold text-slate-800 truncate">{hd.ma_hopdong || hd.so_hopdong || 'Hợp đồng'}</span>
+                                  {(hd.trangthai_hientai || hd.trang_thai_trien_khai || hd.trang_thai) && (
+                                    <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-[#00B050] text-[10px] font-bold shrink-0">
+                                      {hd.trangthai_hientai || hd.trang_thai_trien_khai || hd.trang_thai}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-[11px] text-slate-600 line-clamp-1">{hd.ten_hopdong || hd.ten_duan || '—'}</div>
+                                <div className="text-[10px] text-slate-500 mt-0.5">
+                                  Giá trị: <b className="text-[#003B7A]">{fmt(hd.giatri_hd)} tr</b>
+                                  {hd.ngay_kyhopdong ? ` • Ký: ${formatShortDate(hd.ngay_kyhopdong)}` : ''}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 4. PO nội bộ (08_PO_NOIBO) */}
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="font-bold text-[#003B7A] text-[11px]">
+                            <i className="fa-solid fa-gears mr-1 text-[#0094D9]"></i>08_PO_NOIBO
+                          </span>
+                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${linkedRecords.po.length ? 'bg-emerald-100 text-[#00B050]' : 'bg-slate-200 text-slate-500'}`}>
+                            {linkedRecords.po.length}
+                          </span>
+                        </div>
+                        {linkedRecords.po.length === 0 ? (
+                          <div className="text-[11px] text-slate-400 italic">Chưa có PO nội bộ liên kết.</div>
+                        ) : (
+                          <div className="space-y-1.5">
+                            {linkedRecords.po.map((item, i) => (
+                              <div key={i} className="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-bold text-slate-800 truncate">{item.ma_po_noibo || item.ma_po || 'PO nội bộ'}</span>
+                                  {item.trang_thai_po && (
+                                    <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-bold shrink-0">{item.trang_thai_po}</span>
+                                  )}
+                                </div>
+                                <div className="text-[11px] text-slate-600 line-clamp-1">
+                                  {item.ky_doi_soat ? `Kỳ ĐS: ${item.ky_doi_soat}` : (item.ten_hopdong || '—')}
+                                </div>
+                                <div className="text-[10px] text-slate-500 mt-0.5">
+                                  ĐS kỳ: <b>{fmt(item.dt_doi_soat_ky)} tr</b>
+                                  {(item.ma_hd || item.ma_hopdong) ? ` • HĐ: ${item.ma_hd || item.ma_hopdong}` : ''}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </div>
 
                   <div>
