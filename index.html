@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VNPT-IT | Ban KDGP - ĐHSXKD</title>
+  <link rel="icon" type="image/png" href="./logo-vnpt.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -183,7 +184,6 @@
       return budget > 0 && rate > 0 ? budget * rate : 0;
     }
 
-    // Dự báo Hợp đồng (hồi tố toàn bộ tháng hiệu lực trong targetYear)
     function calcContractForecast(contractRows, selectedOrder, selectedYear) {
       let contractForecast = 0;
       const targetYear = selectedYear || new Date().getFullYear();
@@ -236,7 +236,6 @@
       return contractForecast;
     }
 
-    // Dự báo Deal OPEN (chỉ tính tiến tới [tháng lọc .. 12] của năm chọn, không hồi tố)
     function calcOpenForecast(pipeRows, contractedChkdSet, selectedOrder, selectedYear) {
       let openBudget = 0;
       let openCount = 0;
@@ -309,12 +308,14 @@
       return { openBudget, openCount, openForecast, openDeals };
     }
 
-    // Dự báo năm 2027: tách rõ nguồn CHKD (Chuyển tiếp / Mới) và Hợp đồng (Chuyển tiếp)
+    // Dự báo năm 2027: trả về tổng + danh sách chi tiết contractItems & chkdItems
     function calcForecast2027Detail(pipeRows, contractRows, contractedChkdSet) {
       const targetYear = 2027;
       let contractCarryover = 0;
       let chkdCarryover = 0;
       let chkdNew = 0;
+      const contractItems = [];
+      const chkdItems = [];
 
       (contractRows || []).forEach(c => {
         const remainingVal = parseVnNumber(c.dt_con_phaithu);
@@ -329,26 +330,38 @@
         const isLease = loaiText.includes('thuê');
         const isOneTime = loaiText.includes('đầu tư') || loaiText.includes('mua sắm') || !isLease;
 
-        if (isOneTime && !isLease) {
-          if (startYear === targetYear) contractCarryover += remainingVal;
-          return;
-        }
-
-        const months = Math.max(1, parseInt(c.thoi_gian_cc, 10) || 12);
-        const monthlyAmount = remainingVal / months;
-        const startAbs = startYear * 12 + (startMonth - 1);
-        const expYear = parseYear(c.ngay_hethan);
-        const expMonth = parseMonth1To12(c.ngay_hethan);
-        const endAbs = (expYear && expMonth)
-          ? Math.min(startAbs + months - 1, expYear * 12 + (expMonth - 1))
-          : (startAbs + months - 1);
-
+        let allocated2027 = 0;
         let activeIn2027 = 0;
-        for (let m = 1; m <= 12; m++) {
-          const absM = targetYear * 12 + (m - 1);
-          if (absM >= startAbs && absM <= endAbs) activeIn2027 += 1;
+        if (isOneTime && !isLease) {
+          if (startYear === targetYear) {
+            allocated2027 = remainingVal;
+            activeIn2027 = 1;
+          }
+        } else {
+          const months = Math.max(1, parseInt(c.thoi_gian_cc, 10) || 12);
+          const monthlyAmount = remainingVal / months;
+          const startAbs = startYear * 12 + (startMonth - 1);
+          const expYear = parseYear(c.ngay_hethan);
+          const expMonth = parseMonth1To12(c.ngay_hethan);
+          const endAbs = (expYear && expMonth)
+            ? Math.min(startAbs + months - 1, expYear * 12 + (expMonth - 1))
+            : (startAbs + months - 1);
+
+          for (let m = 1; m <= 12; m++) {
+            const absM = targetYear * 12 + (m - 1);
+            if (absM >= startAbs && absM <= endAbs) activeIn2027 += 1;
+          }
+          allocated2027 = monthlyAmount * activeIn2027;
         }
-        contractCarryover += monthlyAmount * activeIn2027;
+
+        if (allocated2027 <= 0) return;
+        contractCarryover += allocated2027;
+        contractItems.push({
+          ...c,
+          _allocated2027: allocated2027,
+          _activeMonths2027: activeIn2027,
+          _isLease: isLease
+        });
       });
 
       (pipeRows || []).forEach(p => {
@@ -369,15 +382,18 @@
         const isOneTime = hinhThuc.includes('đầu tư') || hinhThuc.includes('mua sắm') || !isLease;
 
         let allocated2027 = 0;
+        let activeIn2027 = 0;
         if (isOneTime && !isLease) {
-          allocated2027 = startYear === targetYear ? forecastVal : 0;
+          if (startYear === targetYear) {
+            allocated2027 = forecastVal;
+            activeIn2027 = 1;
+          }
         } else {
           const months = Math.max(1, parseInt(p.tgian_cc, 10) || 12);
           const monthlyAmount = forecastVal / months;
           const startAbs = startYear * 12 + (startMonth - 1);
           const endAbs = startAbs + months - 1;
 
-          let activeIn2027 = 0;
           for (let m = 1; m <= 12; m++) {
             const absM = targetYear * 12 + (m - 1);
             if (absM >= startAbs && absM <= endAbs) activeIn2027 += 1;
@@ -387,12 +403,22 @@
 
         if (allocated2027 <= 0) return;
 
-        if (startYear === targetYear) {
-          chkdNew += allocated2027;
-        } else if (startYear < targetYear) {
-          chkdCarryover += allocated2027;
-        }
+        const type2027 = startYear === targetYear ? 'NEW' : (startYear < targetYear ? 'CARRYOVER' : 'OTHER');
+        if (type2027 === 'NEW') chkdNew += allocated2027;
+        else if (type2027 === 'CARRYOVER') chkdCarryover += allocated2027;
+        else return;
+
+        chkdItems.push({
+          ...p,
+          _winForecast: forecastVal,
+          _allocated2027: allocated2027,
+          _activeMonths2027: activeIn2027,
+          _type2027: type2027
+        });
       });
+
+      contractItems.sort((a, b) => b._allocated2027 - a._allocated2027);
+      chkdItems.sort((a, b) => b._allocated2027 - a._allocated2027);
 
       const totalCarryover = contractCarryover + chkdCarryover;
       const totalChkd = chkdCarryover + chkdNew;
@@ -404,11 +430,12 @@
         contractCarryover,
         chkdCarryover,
         chkdNew,
-        totalChkd
+        totalChkd,
+        contractItems,
+        chkdItems
       };
     }
 
-    // Tính 6 KPI
     function calcSixKpis(sxkdRows, pipeRows, contractRows, selectedOrder, selectedYear) {
       let kh = 0;
       let th = 0;
@@ -697,6 +724,9 @@
       const [activeTab, setActiveTab] = useState("overview"); // "overview" | "forecast2027"
       const [f2027GroupBy, setF2027GroupBy] = useState("ma_tinh"); // "ma_tinh" | "plo_code"
       const [f2027Search, setF2027Search] = useState("");
+      const [detail2027Group, setDetail2027Group] = useState(null);
+      const [detail2027Tab, setDetail2027Tab] = useState("ALL"); // "ALL" | "CHKD" | "CONTRACT"
+
       const [groupBy, setGroupBy] = useState("ma_tinh");
       const [quickTab, setQuickTab] = useState("ALL");
       const [search, setSearch] = useState("");
@@ -1194,6 +1224,7 @@
                         <h3 className="text-sm font-bold text-[#003B7A] uppercase tracking-wide">
                           Dự báo 2027 — CHKD & Hợp đồng ({fmt(forecast2027Rows.length, 0)})
                         </h3>
+                        <span className="text-[11px] text-slate-400">• Bấm vào từng dòng để xem chi tiết</span>
                         <div className="inline-flex rounded-lg bg-slate-100 p-0.5">
                           <button
                             onClick={() => setF2027GroupBy("ma_tinh")}
@@ -1236,19 +1267,37 @@
                             <th className="py-2.5 px-3 font-bold text-right">Hợp đồng • Chuyển tiếp (tr)</th>
                             <th className="py-2.5 px-3 font-bold text-right">Tổng Chuyển tiếp (tr)</th>
                             <th className="py-2.5 px-3 font-bold text-right">Tổng Dự báo 2027 (tr)</th>
+                            <th className="py-2.5 px-3 font-bold text-center w-24">Thao tác</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
                           {forecast2027Rows.length === 0 ? (
-                            <tr><td colSpan="6" className="py-6 text-center text-slate-400">Không có dữ liệu dự báo 2027 phù hợp.</td></tr>
+                            <tr><td colSpan="7" className="py-6 text-center text-slate-400">Không có dữ liệu dự báo 2027 phù hợp.</td></tr>
                           ) : forecast2027Rows.map(row => (
-                            <tr key={row.key} className="hover:bg-sky-50/40">
+                            <tr
+                              key={row.key}
+                              onClick={() => { setDetail2027Group(row); setDetail2027Tab("ALL"); }}
+                              className="hover:bg-sky-50/60 transition cursor-pointer"
+                            >
                               <td className="py-2.5 px-3 font-extrabold text-[#003B7A]">{row.key}</td>
                               <td className="py-2.5 px-3 text-right">{fmt(row.chkdCarryover, 2)}</td>
                               <td className="py-2.5 px-3 text-right font-bold text-[#00B050]">{fmt(row.chkdNew, 2)}</td>
                               <td className="py-2.5 px-3 text-right font-semibold text-amber-700">{fmt(row.contractCarryover, 2)}</td>
                               <td className="py-2.5 px-3 text-right font-semibold text-[#0094D9]">{fmt(row.totalCarryover, 2)}</td>
                               <td className="py-2.5 px-3 text-right font-extrabold text-[#003B7A]">{fmt(row.total2027, 2)}</td>
+                              <td className="py-2.5 px-3 text-center">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setDetail2027Group(row);
+                                    setDetail2027Tab("ALL");
+                                  }}
+                                  className="px-2.5 py-1 bg-[#0094D9]/10 hover:bg-[#0094D9] text-[#0094D9] hover:text-white rounded-lg font-semibold transition"
+                                >
+                                  Chi tiết
+                                </button>
+                              </td>
                             </tr>
                           ))}
                         </tbody>
@@ -1260,6 +1309,7 @@
                             <td className="py-2.5 px-3 text-right text-amber-700">{fmt(forecast2027TotalRow.contractCarryover, 2)}</td>
                             <td className="py-2.5 px-3 text-right text-[#0094D9]">{fmt(forecast2027TotalRow.totalCarryover, 2)}</td>
                             <td className="py-2.5 px-3 text-right text-[#003B7A]">{fmt(forecast2027TotalRow.total2027, 2)}</td>
+                            <td></td>
                           </tr>
                         </tfoot>
                       </table>
@@ -1553,7 +1603,200 @@
             </div>
           </div>
 
-          {/* =============== MODAL SOI TOP DEAL =============== */}
+          {/* =============== MODAL CHI TIẾT DỰ BÁO 2027 (CHKD & HỢP ĐỒNG) =============== */}
+          {detail2027Group && (
+            <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+              <div className="bg-white rounded-2xl shadow-2xl w-[80vw] max-w-6xl h-[85vh] flex flex-col overflow-hidden">
+                <div className="bg-[#003B7A] text-white px-6 py-4 flex justify-between items-center shrink-0">
+                  <div>
+                    <div className="text-[11px] uppercase text-sky-300">
+                      Chi tiết Dự báo Năm 2027 • {f2027GroupBy === "ma_tinh" ? "Địa bàn" : "PLO"}
+                    </div>
+                    <h2 className="text-base font-bold">
+                      {detail2027Group.key} — Tổng dự báo: {fmt(detail2027Group.total2027, 2)} tr
+                    </h2>
+                  </div>
+                  <button onClick={() => setDetail2027Group(null)} className="text-white/70 hover:text-white p-1">
+                    <i className="fa-solid fa-xmark text-lg"></i>
+                  </button>
+                </div>
+
+                <div className="flex-1 p-6 space-y-4 overflow-y-auto text-xs">
+                  {/* 4 thẻ tóm tắt */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                    <div>
+                      <span className="text-slate-400">Tổng Dự báo 2027:</span>
+                      <b className="block text-sm text-[#003B7A] mt-0.5">{fmt(detail2027Group.total2027, 2)} tr</b>
+                    </div>
+                    <div>
+                      <span className="text-slate-400">CHKD • Chuyển tiếp:</span>
+                      <b className="block text-sm text-slate-800 mt-0.5">{fmt(detail2027Group.chkdCarryover, 2)} tr</b>
+                    </div>
+                    <div>
+                      <span className="text-slate-400">CHKD • Mới chốt 2027:</span>
+                      <b className="block text-sm text-[#00B050] mt-0.5">{fmt(detail2027Group.chkdNew, 2)} tr</b>
+                    </div>
+                    <div>
+                      <span className="text-slate-400">Hợp đồng • Chuyển tiếp:</span>
+                      <b className="block text-sm text-amber-700 mt-0.5">{fmt(detail2027Group.contractCarryover, 2)} tr</b>
+                    </div>
+                  </div>
+
+                  {/* Thanh tab lọc nguồn */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="inline-flex rounded-lg bg-slate-100 p-1">
+                      <button
+                        onClick={() => setDetail2027Tab("ALL")}
+                        className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${
+                          detail2027Tab === "ALL" ? "bg-[#003B7A] text-white" : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        Tất cả ({detail2027Group.chkdItems.length + detail2027Group.contractItems.length})
+                      </button>
+                      <button
+                        onClick={() => setDetail2027Tab("CHKD")}
+                        className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${
+                          detail2027Tab === "CHKD" ? "bg-[#003B7A] text-white" : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        CHKD ({detail2027Group.chkdItems.length})
+                      </button>
+                      <button
+                        onClick={() => setDetail2027Tab("CONTRACT")}
+                        className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${
+                          detail2027Tab === "CONTRACT" ? "bg-[#003B7A] text-white" : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        Hợp đồng ({detail2027Group.contractItems.length})
+                      </button>
+                    </div>
+                    <span className="text-[11px] text-slate-400">Đơn vị tính: Triệu đồng (tr)</span>
+                  </div>
+
+                  {/* Bảng 1: Hợp đồng chuyển tiếp */}
+                  {(detail2027Tab === "ALL" || detail2027Tab === "CONTRACT") && (
+                    <div>
+                      <div className="font-bold text-[#003B7A] mb-2 uppercase text-[11px] flex items-center gap-1.5">
+                        <i className="fa-solid fa-file-contract text-amber-600"></i>
+                        Hợp đồng chuyển tiếp ({detail2027Group.contractItems.length} HĐ)
+                      </div>
+                      {detail2027Group.contractItems.length === 0 ? (
+                        <div className="p-4 bg-slate-50 rounded-lg text-center text-slate-400 border border-slate-200">
+                          Không có hợp đồng nào đóng góp dự báo 2027.
+                        </div>
+                      ) : (
+                        <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                          <table className="w-full text-left border-collapse text-xs">
+                            <thead>
+                              <tr className="bg-slate-50 text-[#003B7A] border-b border-slate-200">
+                                <th className="py-2.5 px-3">Mã HĐ / Mã CHKD</th>
+                                <th className="py-2.5 px-3">Loại HĐ / Thời gian CC</th>
+                                <th className="py-2.5 px-3">Mốc DT / Hết hạn</th>
+                                <th className="py-2.5 px-3 text-right">DT còn phải thu</th>
+                                <th className="py-2.5 px-3 text-center">Số tháng 2027</th>
+                                <th className="py-2.5 px-3 text-right">Dự báo 2027</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {detail2027Group.contractItems.map((c, idx) => (
+                                <tr key={c.ma_hopdong || idx} className="hover:bg-amber-50/40">
+                                  <td className="py-2.5 px-3">
+                                    <div className="font-bold text-slate-800">{c.ma_hopdong || '—'}</div>
+                                    {c.ma_chkd && <div className="text-[11px] text-slate-500">CHKD: {c.ma_chkd}</div>}
+                                  </td>
+                                  <td className="py-2.5 px-3">
+                                    <div className="font-semibold text-slate-700">{c.loai_hd || '—'}</div>
+                                    {c.thoi_gian_cc ? <div className="text-[11px] text-slate-500">{fmt(c.thoi_gian_cc, 0)} tháng</div> : null}
+                                  </td>
+                                  <td className="py-2.5 px-3 whitespace-nowrap">
+                                    <div>Bắt đầu: {c.thang_dubao_dthu || formatShortDate(c.ngaydukien_bangiao) || '—'}</div>
+                                    {c.ngay_hethan && <div className="text-[11px] text-slate-500">Hết hạn: {formatShortDate(c.ngay_hethan)}</div>}
+                                  </td>
+                                  <td className="py-2.5 px-3 text-right font-medium">{fmt(parseVnNumber(c.dt_con_phaithu), 2)}</td>
+                                  <td className="py-2.5 px-3 text-center">{c._isLease ? `${c._activeMonths2027}T` : '1 lần'}</td>
+                                  <td className="py-2.5 px-3 text-right font-bold text-amber-700">{fmt(c._allocated2027, 2)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Bảng 2: CHKD đóng góp Dự báo 2027 */}
+                  {(detail2027Tab === "ALL" || detail2027Tab === "CHKD") && (
+                    <div>
+                      <div className="font-bold text-[#003B7A] mb-2 uppercase text-[11px] flex items-center gap-1.5">
+                        <i className="fa-solid fa-funnel-dollar text-[#0094D9]"></i>
+                        CHKD OPEN đóng góp Dự báo 2027 ({detail2027Group.chkdItems.length} cơ hội)
+                      </div>
+                      {detail2027Group.chkdItems.length === 0 ? (
+                        <div className="p-4 bg-slate-50 rounded-lg text-center text-slate-400 border border-slate-200">
+                          Không có CHKD OPEN nào đóng góp dự báo 2027.
+                        </div>
+                      ) : (
+                        <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                          <table className="w-full text-left border-collapse text-xs">
+                            <thead>
+                              <tr className="bg-slate-50 text-[#003B7A] border-b border-slate-200">
+                                <th className="py-2.5 px-3 w-72">Mã CHKD / Dự án</th>
+                                <th className="py-2.5 px-3">Phân loại 2027</th>
+                                <th className="py-2.5 px-3">Hình thức & Dự kiến chốt</th>
+                                <th className="py-2.5 px-3 text-right">Ngân sách</th>
+                                <th className="py-2.5 px-3 text-right">Win%</th>
+                                <th className="py-2.5 px-3 text-right">Dự báo 2027</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {detail2027Group.chkdItems.map((d, idx) => (
+                                <tr key={d.ma_chkd || idx} className="hover:bg-sky-50/40 align-top">
+                                  <td className="py-2.5 px-3 w-72 break-words">
+                                    <div className="font-bold text-slate-800">{d.ma_chkd}</div>
+                                    <div className="text-slate-600 text-[11px] leading-snug mt-0.5">{d.ten_duan}</div>
+                                    <div className="text-[11px] text-slate-400 mt-0.5">{d.ten_khachhang}</div>
+                                  </td>
+                                  <td className="py-2.5 px-3 whitespace-nowrap">
+                                    {d._type2027 === 'NEW' ? (
+                                      <span className="px-2 py-0.5 rounded bg-emerald-100 text-[#00B050] font-bold text-[10px]">Mới chốt 2027</span>
+                                    ) : (
+                                      <span className="px-2 py-0.5 rounded bg-sky-100 text-[#0094D9] font-bold text-[10px]">Chuyển tiếp</span>
+                                    )}
+                                  </td>
+                                  <td className="py-2.5 px-3">
+                                    <div className="font-semibold text-slate-700">
+                                      {d.hinhthuc_cungcap || '—'}{parseVnNumber(d.tgian_cc) > 0 ? ` (${fmt(parseVnNumber(d.tgian_cc), 0)}T)` : ''}
+                                    </div>
+                                    <div className="text-[11px] text-slate-500 mt-0.5">
+                                      DK chốt: {d.thang_dukienchot || d.thang || '—'}
+                                    </div>
+                                  </td>
+                                  <td className="py-2.5 px-3 text-right whitespace-nowrap font-medium">{fmt(parseVnNumber(d.ngansach_duan), 2)}</td>
+                                  <td className="py-2.5 px-3 text-right whitespace-nowrap">{fmt(parseVnNumber(d.tile_thang), 0)}%</td>
+                                  <td className="py-2.5 px-3 text-right whitespace-nowrap font-bold text-[#003B7A]">{fmt(d._allocated2027, 2)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="px-6 py-3 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
+                  <button
+                    onClick={() => setDetail2027Group(null)}
+                    className="px-5 py-2 rounded-lg text-xs font-semibold bg-[#003B7A] text-white hover:bg-[#002855]"
+                  >
+                    Đóng
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* =============== MODAL SOI TOP DEAL (TAB TỔNG QUAN) =============== */}
           {detailGroup && (
             <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
               <div className="bg-white rounded-2xl shadow-2xl w-[75vw] h-[85vh] flex flex-col overflow-hidden">
